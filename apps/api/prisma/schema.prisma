@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum GameType {
+  BIG_SMALL
+  CRASH
+  ANDAR_BAHAR
+  MINES
+}
+
+enum TransactionType {
+  DEMO_CREDIT_GRANT
+  GAME_WAGER
+  GAME_PAYOUT
+  REFERRAL_REWARD
+  ADMIN_ADJUSTMENT
+  PROMOTION_REWARD
+}
+
+enum UsdtNetwork {
+  TRC20
+  BEP20
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String?    @unique
+  phone        String?    @unique
+  passwordHash String
+  status       UserStatus @default(ACTIVE)
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id])
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+
+  profile          UserProfile?
+  sessions         Session[]
+  wallet           VirtualWallet?
+  transactions     WalletTransaction[]
+  gameResults      GameResult[]
+  depositRequests  DepositRequest[]
+  withdrawRequests WithdrawalRequest[]
+  referralCode     ReferralCode?
+  referredBy       ReferralRelationship? @relation("ReferredUser")
+  referrals        ReferralRelationship[] @relation("ReferrerUser")
+  rewards          Reward[]
+  notifications    Notification[]
+  supportTickets   SupportTicket[]
+  adminLogs        AdminLog[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([status])
+  @@map("users")
+}
+
+model UserProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  displayName String
+  avatarUrl   String?
+  country     String   @default("AE")
+  vipTier     String   @default("BRONZE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("user_profiles")
+}
+
+model Role {
+  id          String       @id @default(cuid())
+  name        String       @unique // PLAYER, SUPER_ADMIN, ADMIN, FINANCE_ADMIN, SUPPORT_ADMIN
+  description String?
+  users       User[]
+  permissions Permission[]
+  createdAt   DateTime     @default(now())
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  description String?
+  roles       Role[]
+  createdAt   DateTime @default(now())
+
+  @@map("permissions")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  refreshToken String   @unique
+  ipAddress    String?
+  userAgent    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Game {
+  id          String      @id @default(cuid())
+  type        GameType    @unique
+  name        String
+  description String
+  isActive    Boolean     @default(true)
+  minWager    Decimal     @default(1) @db.Decimal(18, 2)
+  maxWager    Decimal     @default(10000) @db.Decimal(18, 2)
+  config      Json?
+  rounds      GameRound[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("games")
+}
+
+model GameRound {
+  id          String       @id @default(cuid())
+  gameId      String
+  game        Game         @relation(fields: [gameId], references: [id])
+  roundNumber BigInt       @default(autoincrement())
+  serverSeed  String
+  outcomeHash String
+  outcomeData Json
+  status      String       @default("COMPLETED")
+  startedAt   DateTime     @default(now())
+  endedAt     DateTime?
+  results     GameResult[]
+
+  @@index([gameId, startedAt])
+  @@map("game_rounds")
+}
+
+model GameResult {
+  id        String    @id @default(cuid())
+  roundId   String
+  round     GameRound @relation(fields: [roundId], references: [id])
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  wager     Decimal   @db.Decimal(18, 2)
+  payout    Decimal   @db.Decimal(18, 2)
+  multiplier Decimal  @db.Decimal(10, 4)
+  choice    Json
+  isWin     Boolean
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([roundId])
+  @@map("game_results")
+}
+
+model VirtualWallet {
+  id          String              @id @default(cuid())
+  userId      String              @unique
+  user        User                @relation(fields: [userId], references: [id])
+  balance     Decimal             @default(10000) @db.Decimal(18, 2) // Non-redeemable demo credits
+  locked      Decimal             @default(0) @db.Decimal(18, 2)
+  updatedAt   DateTime            @updatedAt
+  transactions WalletTransaction[]
+
+  @@map("virtual_wallets")
+}
+
+model WalletTransaction {
+  id            String          @id @default(cuid())
+  walletId      String
+  wallet        VirtualWallet   @relation(fields: [walletId], references: [id])
+  userId        String
+  user          User            @relation(fields: [userId], references: [id])
+  type          TransactionType
+  amount        Decimal         @db.Decimal(18, 2)
+  balanceBefore Decimal         @db.Decimal(18, 2)
+  balanceAfter  Decimal         @db.Decimal(18, 2)
+  referenceId   String          @unique // Idempotency key
+  metadata      Json?
+  createdAt     DateTime        @default(now())
+
+  @@index([userId, createdAt])
+  @@index([walletId])
+  @@map("wallet_transactions")
+}
+
+model DepositRequest {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  network        UsdtNetwork
+  tokenContract  String
+  depositAddress String
+  amount         Decimal       @db.Decimal(18, 6)
+  txHash         String?       @unique
+  status         RequestStatus @default(PENDING)
+  isSandbox      Boolean       @default(true)
+  adminNotes     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  blockchainTx   BlockchainTransaction?
+
+  @@index([userId, status])
+  @@map("deposit_requests")
+}
+
+model WithdrawalRequest {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
+  network       UsdtNetwork
+  targetAddress String
+  amount        Decimal       @db.Decimal(18, 6)
+  txHash        String?       @unique
+  status        RequestStatus @default(PENDING)
+  isSandbox     Boolean       @default(true)
+  approvedBy    String?
+  adminNotes    String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  blockchainTx  BlockchainTransaction?
+
+  @@index([userId, status])
+  @@map("withdrawal_requests")
+}
+
+model BlockchainTransaction {
+  id                  String             @id @default(cuid())
+  network             UsdtNetwork
+  txHash              String             @unique
+  confirmations       Int                @default(0)
+  requiredConfirmations Int              @default(12)
+  isTestnet           Boolean            @default(true)
+  rawPayload          Json?
+  depositRequestId    String?            @unique
+  depositRequest      DepositRequest?    @relation(fields: [depositRequestId], references: [id])
+  withdrawalRequestId String?            @unique
+  withdrawalRequest   WithdrawalRequest? @relation(fields: [withdrawalRequestId], references: [id])
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@map("blockchain_transactions")
+}
+
+model ReferralCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  code      String   @unique
+  createdAt DateTime @default(now())
+
+  @@map("referral_codes")
+}
+
+model ReferralRelationship {
+  id         String   @id @default(cuid())
+  referrerId String
+  referrer   User     @relation("ReferrerUser", fields: [referrerId], references: [id])
+  referredId String   @unique
+  referred   User     @relation("ReferredUser", fields: [referredId], references: [id])
+  level      Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  @@index([referrerId])
+  @@map("referral_relationships")
+}
+
+model Reward {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  title       String
+  amount      Decimal  @db.Decimal(18, 2) // Non-redeemable demo credits
+  status      String   @default("CREDITED")
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@map("rewards")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  subject   String
+  message   String
+  status    String   @default("OPEN")
+  reply     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@map("support_tickets")
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  admin     User     @relation(fields: [adminId], references: [id])
+  action    String
+  targetId  String?
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([adminId, createdAt])
+  @@map("admin_logs")
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
+}
