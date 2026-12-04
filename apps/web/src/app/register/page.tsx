@@ -137,7 +137,9 @@ export default function RegisterPage() {
           />
           <span>
             I have read and agree{" "}
-            <span className="text-[#f95959]">【Privacy Agreement】</span>
+            <Link href="/privacy-agreement" className="text-[#f95959] underline">
+              【Privacy Agreement】
+            </Link>
           </span>
         </label>
 
