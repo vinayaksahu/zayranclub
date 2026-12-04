@@ -182,8 +182,8 @@ export default function GameArenaPage() {
             </div>
 
             {/* Coral Ticket Card */}
-            <div className="daman-gradient rounded-2xl p-3.5 text-white flex items-center justify-between shadow-md">
-              <div className="space-y-2">
+            <div className="daman-gradient rounded-2xl p-3.5 text-white grid grid-cols-2 items-center shadow-md divide-x divide-dashed divide-white/40">
+              <div className="space-y-2 pr-2">
                 <span className="inline-block px-2.5 py-0.5 rounded-full border border-white/60 text-[11px]">
                   How to play
                 </span>
@@ -242,20 +242,26 @@ export default function GameArenaPage() {
                 </button>
               </div>
 
-              {/* 0-9 Glossy 3D Lottery Balls */}
-              <div className="grid grid-cols-5 gap-2.5 bg-[#f7f8ff] p-2.5 rounded-xl">
-                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => setBetModal({ label: String(n), colorClass: getBallStyle(n) })}
-                    className={`mx-auto w-11 h-11 rounded-full ${getBallStyle(
-                      n
-                    )} text-white font-black text-lg shadow-md border-2 border-white flex items-center justify-center active:scale-95 transition`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
+          {/* 0-9 Glossy 3D Poker-Chip Balls (white center + colored ring) */}
+          <div className="grid grid-cols-5 gap-2.5 bg-[#f7f8ff] p-2.5 rounded-xl">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+              <button
+                key={n}
+                onClick={() => setBetModal({ label: String(n), colorClass: getBallStyle(n) })}
+                className={`mx-auto w-11 h-11 rounded-full ${getBallStyle(
+                  n
+                )} p-1.5 shadow-md flex items-center justify-center active:scale-95 transition`}
+              >
+                <span
+                  className={`w-full h-full rounded-full bg-white/95 flex items-center justify-center font-black text-base ${getNumTextColor(
+                    n
+                  )}`}
+                >
+                  {n}
+                </span>
+              </button>
+            ))}
+          </div>
 
               {/* Random + X1..X100 */}
               <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -299,10 +305,11 @@ export default function GameArenaPage() {
             </div>
 
             {/* History Tabs */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-1.5">
               {[
                 { id: "game", label: "Game history" },
                 { id: "chart", label: "Chart" },
+                { id: "strategy", label: "Follow Strategy" },
                 { id: "my", label: "My history" },
               ].map((t) => (
                 <button
