@@ -77,7 +77,7 @@ export default function ProfilePage() {
           { href: "/history", title: "Game History", sub: "My game history", icon: History },
           { href: "/wallet", title: "Transaction", sub: "My transaction history", icon: Wallet },
           { href: "/wallet", title: "Deposit", sub: "My deposit history", icon: ArrowDownToLine },
-          { href: "/admin", title: "Admin Panel", sub: "Console & Audit", icon: ShieldCheck },
+          { href: "/wallet", title: "Withdraw", sub: "My withdraw history", icon: ArrowUpFromLine },
         ].map((item) => {
           const Icon = item.icon;
           return (

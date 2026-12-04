@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, Gift, Users, User, ChevronLeft, Headphones, Volume2, Sparkles } from "lucide-react";
+import { Home, Gift, Users, User, ChevronLeft, Headphones, Volume2, Sparkles, Mail } from "lucide-react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -65,6 +65,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
               <Volume2 className="w-5 h-5 text-white" />
             </div>
+          ) : isLoggedIn ? (
+            <Link href="/notifications" className="relative p-1.5 text-[#f95959]">
+              <Mail className="w-5 h-5" />
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#fb5b5b]" />
+            </Link>
           ) : (
             <div className="flex items-center gap-2">
               <Link
