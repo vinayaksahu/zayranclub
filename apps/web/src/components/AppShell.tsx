@@ -2,95 +2,128 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Home, Gift, Users, Wallet, User, Sparkles } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Home, Gift, Users, User, ChevronLeft, Headphones, Volume2, Sparkles } from "lucide-react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const isGamePage = pathname.startsWith("/games/");
 
   return (
-    <div className="min-h-screen bg-[#050608] text-zinc-100 flex justify-center">
-      {/* Centered Mobile-First App Container (matches reference 430px shell) */}
-      <div className="w-full max-w-[440px] min-h-screen bg-[#0b0e14] border-x border-amber-500/15 flex flex-col relative shadow-2xl">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-40 px-4 py-3 bg-[#12161f]/95 backdrop-blur border-b border-amber-500/15 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg gold-gradient flex items-center justify-center text-black font-black text-xs">
-              Z
-            </div>
-            <span className="font-extrabold tracking-wide gold-text text-base">ZayranClub</span>
-          </Link>
+    <div className="min-h-screen bg-[#9195a3] text-[#1e2637] flex justify-center">
+      <div className="w-full max-w-[430px] min-h-screen bg-[#f7f8ff] flex flex-col relative shadow-2xl">
+        {/* Top Header */}
+        <header
+          className={`sticky top-0 z-40 px-3.5 py-2.5 flex items-center justify-between ${
+            isGamePage ? "daman-gradient text-white" : "bg-white border-b border-slate-100"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <Link
-              href="/login"
-              className="px-3 py-1 rounded-lg border border-amber-500/40 text-amber-300 text-xs font-semibold"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/register"
-              className="px-3 py-1 rounded-lg gold-gradient text-black text-xs font-bold"
-            >
-              Register
+            {isGamePage && (
+              <button onClick={() => router.back()} className="p-1">
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            <Link href="/" className="flex items-center gap-1.5">
+              <div
+                className={`h-7 w-7 rounded-lg flex items-center justify-center font-black text-xs ${
+                  isGamePage ? "bg-white text-[#f95959]" : "daman-gradient text-white"
+                }`}
+              >
+                Z
+              </div>
+              <span
+                className={`font-extrabold text-lg tracking-tight ${
+                  isGamePage ? "text-white" : "text-[#f95959]"
+                }`}
+              >
+                Zayran
+              </span>
             </Link>
           </div>
+
+          {isGamePage ? (
+            <div className="flex items-center gap-3">
+              <Link href="/support">
+                <Headphones className="w-5 h-5 text-white" />
+              </Link>
+              <Volume2 className="w-5 h-5 text-white" />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link
+                href="/login"
+                className="px-3.5 py-1 rounded-md border border-[#f95959] text-[#f95959] text-xs font-medium"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/register"
+                className="px-3.5 py-1 rounded-md daman-gradient text-white text-xs font-medium"
+              >
+                Register
+              </Link>
+            </div>
+          )}
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 px-3.5 py-4 pb-24 space-y-4">{children}</main>
+        <main className={`flex-1 ${isGamePage ? "pb-6" : "px-3 py-3 pb-24"} space-y-3`}>
+          {children}
+        </main>
 
-        {/* 5-Tab Bottom Navigation with Raised Center Wheel */}
-        <nav className="fixed bottom-0 w-full max-w-[440px] z-40 bg-[#12161f]/95 backdrop-blur border-t border-amber-500/20 px-2 py-1.5 flex items-end justify-around">
-          <Link
-            href="/"
-            className={`flex flex-col items-center gap-0.5 text-[10px] ${
-              pathname === "/" ? "text-amber-300 font-semibold" : "text-zinc-400"
-            }`}
-          >
-            <Home className="w-5 h-5" />
-            <span>Home</span>
-          </Link>
+        {/* 5-Tab Bottom Navigation (hidden on game screens like reference) */}
+        {!isGamePage && (
+          <nav className="fixed bottom-0 w-full max-w-[430px] z-40 bg-white border-t border-slate-100 px-2 py-1.5 flex items-end justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+            <Link
+              href="/"
+              className={`flex flex-col items-center gap-0.5 text-[11px] ${
+                pathname === "/" ? "text-[#f95959] font-semibold" : "text-slate-400"
+              }`}
+            >
+              <Home className="w-5 h-5" />
+              <span>Home</span>
+            </Link>
 
-          <Link
-            href="/rewards"
-            className={`flex flex-col items-center gap-0.5 text-[10px] ${
-              pathname === "/rewards" ? "text-amber-300 font-semibold" : "text-zinc-400"
-            }`}
-          >
-            <Gift className="w-5 h-5" />
-            <span>Activity</span>
-          </Link>
+            <Link
+              href="/rewards"
+              className={`flex flex-col items-center gap-0.5 text-[11px] ${
+                pathname === "/rewards" ? "text-[#f95959] font-semibold" : "text-slate-400"
+              }`}
+            >
+              <Gift className="w-5 h-5" />
+              <span>Activity</span>
+            </Link>
 
-          {/* Raised Center Spin / Bonus Button */}
-          <Link href="/rewards" className="flex flex-col items-center -mt-5">
-            <div className="w-12 h-12 rounded-full gold-gradient p-0.5 shadow-lg shadow-amber-500/25 flex items-center justify-center">
-              <div className="w-full h-full rounded-full bg-[#12161f] flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-amber-300" />
+            <Link href="/rewards" className="flex flex-col items-center -mt-6">
+              <div className="w-13 h-13 rounded-full bg-gradient-to-b from-[#ff9f43] to-[#f95959] p-1 shadow-lg flex items-center justify-center border-2 border-white">
+                <Sparkles className="w-5 h-5 text-white" />
               </div>
-            </div>
-            <span className="text-[10px] font-bold text-amber-300 mt-0.5">Get 500</span>
-          </Link>
+              <span className="text-[11px] font-bold text-[#f95959] mt-0.5">Get 500</span>
+            </Link>
 
-          <Link
-            href="/referrals"
-            className={`flex flex-col items-center gap-0.5 text-[10px] ${
-              pathname === "/referrals" ? "text-amber-300 font-semibold" : "text-zinc-400"
-            }`}
-          >
-            <Users className="w-5 h-5" />
-            <span>Promotion</span>
-          </Link>
+            <Link
+              href="/referrals"
+              className={`flex flex-col items-center gap-0.5 text-[11px] ${
+                pathname === "/referrals" ? "text-[#f95959] font-semibold" : "text-slate-400"
+              }`}
+            >
+              <Users className="w-5 h-5" />
+              <span>Promotion</span>
+            </Link>
 
-          <Link
-            href="/profile"
-            className={`flex flex-col items-center gap-0.5 text-[10px] ${
-              pathname === "/profile" ? "text-amber-300 font-semibold" : "text-zinc-400"
-            }`}
-          >
-            <User className="w-5 h-5" />
-            <span>Account</span>
-          </Link>
-        </nav>
+            <Link
+              href="/profile"
+              className={`flex flex-col items-center gap-0.5 text-[11px] ${
+                pathname === "/profile" ? "text-[#f95959] font-semibold" : "text-slate-400"
+              }`}
+            >
+              <User className="w-5 h-5" />
+              <span>Account</span>
+            </Link>
+          </nav>
+        )}
       </div>
     </div>
   );

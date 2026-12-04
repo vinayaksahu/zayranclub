@@ -3,45 +3,75 @@
 import React, { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Rocket, Spade, Bomb, RefreshCw } from "lucide-react";
+import { RefreshCw, Volume2, Clock, Rocket, Spade, Bomb } from "lucide-react";
 
 const winGoModes = ["30sec", "1Min", "3Min", "5Min"] as const;
-const multipliers = ["X1", "X5", "X10", "X20", "X50", "X100"] as const;
+const multOptions = [1, 5, 10, 20, 50, 100] as const;
+
+function getBallStyle(n: number): string {
+  if (n === 0) return "bg-gradient-to-br from-[#fb5b5b] via-[#fb5b5b] to-[#c86eff]";
+  if (n === 5) return "bg-gradient-to-br from-[#18b660] via-[#18b660] to-[#c86eff]";
+  if (n % 2 === 1) return "bg-gradient-to-b from-[#4be18a] to-[#18b660]";
+  return "bg-gradient-to-b from-[#ff8585] to-[#fb5b5b]";
+}
+
+function getNumTextColor(n: number): string {
+  if (n === 0 || n % 2 === 0) return "text-[#fb5b5b]";
+  return "text-[#18b660]";
+}
 
 export default function GameArenaPage() {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug || "big-small";
 
-  const [wager, setWager] = useState(100);
   const [balance, setBalance] = useState(10000);
   const [mode, setMode] = useState<(typeof winGoModes)[number]>("30sec");
-  const [mult, setMult] = useState<(typeof multipliers)[number]>("X1");
+  const [mult, setMult] = useState<number>(1);
   const [secondsLeft, setSecondsLeft] = useState(30);
-  const [bsHistory, setBsHistory] = useState([
-    { period: "202612040015", num: 7, size: "Big", color: "Green" },
-    { period: "202612040014", num: 2, size: "Small", color: "Red" },
-    { period: "202612040013", num: 5, size: "Big", color: "Green/Violet" },
-    { period: "202612040012", num: 0, size: "Small", color: "Red/Violet" },
-    { period: "202612040011", num: 9, size: "Big", color: "Green" },
-  ]);
+  const [historyTab, setHistoryTab] = useState<"game" | "chart" | "my">("game");
+  const [betModal, setBetModal] = useState<{ label: string; colorClass: string } | null>(null);
+  const [baseStake, setBaseStake] = useState(10);
+  const [qty, setQty] = useState(1);
 
-  // Crash state
+  const [bsHistory, setBsHistory] = useState([
+    { period: "20261204100051218", num: 3, size: "Small", color: "Green" },
+    { period: "20261204100051217", num: 4, size: "Small", color: "Red" },
+    { period: "20261204100051216", num: 3, size: "Small", color: "Green" },
+    { period: "20261204100051215", num: 7, size: "Big", color: "Green" },
+    { period: "20261204100051214", num: 5, size: "Big", color: "Green/Violet" },
+  ]);
+  const [myBets, setMyBets] = useState<{ period: string; select: string; amount: number; status: string }[]>([]);
+
+  // Crash, Andar Bahar, Mines states
   const [multiplier, setMultiplier] = useState(1.0);
   const [crashRunning, setCrashRunning] = useState(false);
   const [crashedAt, setCrashedAt] = useState<number | null>(null);
-
-  // Andar Bahar state
-  const [joker, setJoker] = useState("K♠");
+  const [joker] = useState("K♠");
   const [abResult, setAbResult] = useState("");
-
-  // Mines state
-  const [mineCount, setMineCount] = useState(3);
   const [revealed, setRevealed] = useState<number[]>([]);
   const [minesHit, setMinesHit] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => {
-      setSecondsLeft((s) => (s <= 1 ? 30 : s - 1));
+      setSecondsLeft((s) => {
+        if (s <= 1) {
+          const num = Math.floor(Math.random() * 10);
+          const size = num >= 5 ? "Big" : "Small";
+          const color =
+            num === 0 ? "Red/Violet" : num === 5 ? "Green/Violet" : num % 2 === 1 ? "Green" : "Red";
+          setBsHistory((prev) => [
+            {
+              period: String(BigInt(prev[0].period) + 1n),
+              num,
+              size,
+              color,
+            },
+            ...prev.slice(0, 9),
+          ]);
+          return 30;
+        }
+        return s - 1;
+      });
     }, 1000);
     return () => clearInterval(t);
   }, []);
@@ -64,39 +94,50 @@ export default function GameArenaPage() {
     return () => clearInterval(timer);
   }, [crashRunning]);
 
-  const playWinGo = (betType: string) => {
+  const confirmBet = () => {
+    if (!betModal) return;
+    const total = baseStake * qty * mult;
+    if (total > balance) return;
     const num = Math.floor(Math.random() * 10);
     const size = num >= 5 ? "Big" : "Small";
-    const color = num === 0 ? "Red/Violet" : num === 5 ? "Green/Violet" : num % 2 === 1 ? "Green" : "Red";
-    const isWin = betType === size || betType === String(num) || color.includes(betType);
-    const multVal = Number(mult.replace("X", ""));
-    const stake = wager * multVal;
-    setBalance((b) => Number((b - stake + (isWin ? stake * 1.96 : 0)).toFixed(2)));
-    setBsHistory((h) => [
-      { period: `2026120400${16 + h.length}`, num, size, color },
-      ...h.slice(0, 7),
+    const color =
+      num === 0 ? "Red/Violet" : num === 5 ? "Green/Violet" : num % 2 === 1 ? "Green" : "Red";
+    const isWin =
+      betModal.label === size || betModal.label === String(num) || color.includes(betModal.label);
+    const payout = isWin ? Number((total * 1.96).toFixed(2)) : 0;
+
+    setBalance((b) => Number((b - total + payout).toFixed(2)));
+    const nextPeriod = String(BigInt(bsHistory[0].period) + 1n);
+    setBsHistory((h) => [{ period: nextPeriod, num, size, color }, ...h.slice(0, 9)]);
+    setMyBets((m) => [
+      { period: nextPeriod, select: betModal.label, amount: total, status: isWin ? `+${payout}` : `-${total}` },
+      ...m,
     ]);
+    setBetModal(null);
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Wallet Bar (Reference-matched) */}
-      <div className="p-4 rounded-2xl bg-[#12161f] border border-amber-500/25 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[11px] text-zinc-400">Wallet balance (Demo)</div>
-            <div className="text-xl font-extrabold gold-text">{balance.toFixed(2)} ZC</div>
+    <div className="space-y-3">
+      {/* Coral Curved Header + White Wallet Card */}
+      <div className="daman-header-gradient px-3 pt-2 pb-5 rounded-b-3xl">
+        <div className="bg-white rounded-2xl p-4 shadow-md text-center space-y-2.5">
+          <div className="flex items-center justify-center gap-2">
+            <span className="text-xl font-extrabold text-[#1e2637]">
+              ₹{balance.toFixed(2)}
+            </span>
+            <RefreshCw className="w-4 h-4 text-slate-400 cursor-pointer" />
           </div>
-          <div className="flex gap-2">
+          <div className="text-xs text-slate-500">Wallet balance</div>
+          <div className="grid grid-cols-2 gap-4 pt-1">
             <Link
               href="/wallet"
-              className="px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold"
+              className="py-2 rounded-full bg-[#fb5b5b] text-white font-bold text-sm shadow-sm"
             >
               Withdraw
             </Link>
             <Link
               href="/wallet"
-              className="px-3 py-1.5 rounded-xl gold-gradient text-black text-xs font-bold"
+              className="py-2 rounded-full bg-[#18b660] text-white font-bold text-sm shadow-sm"
             >
               Deposit
             </Link>
@@ -104,242 +145,427 @@ export default function GameArenaPage() {
         </div>
       </div>
 
-      {slug === "big-small" && (
-        <div className="space-y-4">
-          {/* 4 Mode Tabs */}
-          <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#12161f] border border-amber-500/15">
-            {winGoModes.map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`py-2 rounded-lg text-[11px] font-bold ${
-                  mode === m ? "gold-gradient text-black" : "text-zinc-400"
-                }`}
-              >
-                WinGo {m}
-              </button>
-            ))}
+      <div className="px-3 space-y-3">
+        {/* Marquee Notice */}
+        <div className="bg-white rounded-full px-3 py-1.5 flex items-center justify-between text-xs shadow-sm">
+          <div className="flex items-center gap-2 min-w-0">
+            <Volume2 className="w-4 h-4 text-[#f95959] shrink-0" />
+            <span className="truncate text-slate-600">
+              Welcome to ZayranClub WinGo Demo! Virtual credits only.
+            </span>
           </div>
+          <Link
+            href="/notifications"
+            className="px-3 py-0.5 rounded-full daman-gradient text-white text-[11px] font-semibold shrink-0"
+          >
+            Detail
+          </Link>
+        </div>
 
-          {/* Round Ticket Card */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-[#23190d] to-[#12161f] border border-amber-500/30 flex items-center justify-between">
-            <div className="space-y-1.5">
-              <div className="text-[11px] text-amber-300 font-semibold">WinGo {mode}</div>
-              <div className="flex gap-1.5">
-                {bsHistory.slice(0, 5).map((h, i) => (
-                  <span
-                    key={i}
-                    className="w-6 h-6 rounded-full bg-[#090b0f] border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center justify-center"
-                  >
-                    {h.num}
+        {slug === "big-small" && (
+          <>
+            {/* 4 Mode Tabs */}
+            <div className="grid grid-cols-4 bg-white rounded-xl p-1 shadow-sm">
+              {winGoModes.map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`py-2 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-semibold transition ${
+                    mode === m ? "daman-gradient text-white shadow" : "text-slate-500"
+                  }`}
+                >
+                  <Clock className="w-4 h-4" />
+                  <span>Win Go</span>
+                  <span>{m}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Coral Ticket Card */}
+            <div className="daman-gradient rounded-2xl p-3.5 text-white flex items-center justify-between shadow-md">
+              <div className="space-y-2">
+                <span className="inline-block px-2.5 py-0.5 rounded-full border border-white/60 text-[11px]">
+                  How to play
+                </span>
+                <div className="text-xs font-bold">Win Go {mode}</div>
+                <div className="flex gap-1.5">
+                  {bsHistory.slice(0, 5).map((h, i) => (
+                    <span
+                      key={i}
+                      className={`w-6 h-6 rounded-full ${getBallStyle(
+                        h.num
+                      )} text-white text-xs font-extrabold flex items-center justify-center border border-white/70 shadow`}
+                    >
+                      {h.num}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="text-right space-y-1">
+                <div className="text-xs font-semibold">Time remaining</div>
+                <div className="flex items-center justify-end gap-1 font-mono font-black text-lg">
+                  <span className="bg-white text-[#1e2637] px-1.5 py-0.5 rounded">0</span>
+                  <span className="bg-white text-[#1e2637] px-1.5 py-0.5 rounded">0</span>
+                  <span>:</span>
+                  <span className="bg-white text-[#1e2637] px-1.5 py-0.5 rounded">
+                    {String(Math.floor(secondsLeft / 10))}
                   </span>
+                  <span className="bg-white text-[#1e2637] px-1.5 py-0.5 rounded">
+                    {String(secondsLeft % 10)}
+                  </span>
+                </div>
+                <div className="text-[11px] font-medium opacity-95">{bsHistory[0].period}</div>
+              </div>
+            </div>
+
+            {/* Betting Controls Card */}
+            <div className="bg-white rounded-2xl p-3.5 shadow-sm space-y-3">
+              {/* Green / Violet / Red */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <button
+                  onClick={() => setBetModal({ label: "Green", colorClass: "bg-[#18b660]" })}
+                  className="py-2.5 rounded-tr-xl rounded-bl-xl bg-[#18b660] text-white font-semibold text-sm shadow-sm"
+                >
+                  Green
+                </button>
+                <button
+                  onClick={() => setBetModal({ label: "Violet", colorClass: "bg-[#c86eff]" })}
+                  className="py-2.5 rounded-xl bg-[#c86eff] text-white font-semibold text-sm shadow-sm"
+                >
+                  Violet
+                </button>
+                <button
+                  onClick={() => setBetModal({ label: "Red", colorClass: "bg-[#fb5b5b]" })}
+                  className="py-2.5 rounded-tl-xl rounded-br-xl bg-[#fb5b5b] text-white font-semibold text-sm shadow-sm"
+                >
+                  Red
+                </button>
+              </div>
+
+              {/* 0-9 Glossy 3D Lottery Balls */}
+              <div className="grid grid-cols-5 gap-2.5 bg-[#f7f8ff] p-2.5 rounded-xl">
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setBetModal({ label: String(n), colorClass: getBallStyle(n) })}
+                    className={`mx-auto w-11 h-11 rounded-full ${getBallStyle(
+                      n
+                    )} text-white font-black text-lg shadow-md border-2 border-white flex items-center justify-center active:scale-95 transition`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+
+              {/* Random + X1..X100 */}
+              <div className="flex items-center gap-1.5 overflow-x-auto">
+                <button
+                  onClick={() => {
+                    const r = Math.floor(Math.random() * 10);
+                    setBetModal({ label: String(r), colorClass: getBallStyle(r) });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#f95959] text-[#f95959] text-xs font-medium shrink-0"
+                >
+                  Random
+                </button>
+                {multOptions.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMult(m)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 ${
+                      mult === m ? "bg-[#18b660] text-white" : "bg-[#f7f8ff] text-slate-600"
+                    }`}
+                  >
+                    X{m}
+                  </button>
+                ))}
+              </div>
+
+              {/* Joined Big / Small Bar */}
+              <div className="grid grid-cols-2 rounded-full overflow-hidden shadow-sm">
+                <button
+                  onClick={() => setBetModal({ label: "Big", colorClass: "bg-[#ffa82e]" })}
+                  className="py-2.5 bg-[#ffa82e] text-white font-bold text-sm"
+                >
+                  Big
+                </button>
+                <button
+                  onClick={() => setBetModal({ label: "Small", colorClass: "bg-[#6da7f4]" })}
+                  className="py-2.5 bg-[#6da7f4] text-white font-bold text-sm"
+                >
+                  Small
+                </button>
+              </div>
+            </div>
+
+            {/* History Tabs */}
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "game", label: "Game history" },
+                { id: "chart", label: "Chart" },
+                { id: "my", label: "My history" },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setHistoryTab(t.id as "game" | "chart" | "my")}
+                  className={`py-2 rounded-xl text-xs font-semibold ${
+                    historyTab === t.id
+                      ? "daman-gradient text-white shadow"
+                      : "bg-white text-slate-600"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* History Table */}
+            <div className="bg-white rounded-2xl overflow-hidden shadow-sm">
+              <div className="bg-[#f95959] text-white grid grid-cols-4 text-xs font-semibold py-2.5 px-3">
+                <span>Period</span>
+                <span className="text-center">Number</span>
+                <span className="text-center">Big Small</span>
+                <span className="text-right">Color</span>
+              </div>
+              {historyTab === "my" ? (
+                <div className="divide-y divide-slate-100 text-xs">
+                  {myBets.length === 0 && (
+                    <div className="p-4 text-center text-slate-400">No bets placed yet.</div>
+                  )}
+                  {myBets.map((b, i) => (
+                    <div key={i} className="grid grid-cols-4 py-2.5 px-3 items-center">
+                      <span className="truncate text-slate-600">{b.period}</span>
+                      <span className="text-center font-bold">{b.select}</span>
+                      <span className="text-center">₹{b.amount}</span>
+                      <span
+                        className={`text-right font-bold ${
+                          b.status.startsWith("+") ? "text-[#18b660]" : "text-[#fb5b5b]"
+                        }`}
+                      >
+                        {b.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 text-xs">
+                  {bsHistory.map((h, i) => (
+                    <div key={i} className="grid grid-cols-4 py-2.5 px-3 items-center">
+                      <span className="truncate text-slate-600">{h.period}</span>
+                      <span className={`text-center text-lg font-black ${getNumTextColor(h.num)}`}>
+                        {h.num}
+                      </span>
+                      <span className="text-center text-slate-700">{h.size}</span>
+                      <span className="flex justify-end gap-1">
+                        {h.color.includes("Green") && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#18b660]" />
+                        )}
+                        {h.color.includes("Red") && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#fb5b5b]" />
+                        )}
+                        {h.color.includes("Violet") && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#c86eff]" />
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {slug === "crash" && (
+          <div className="bg-white rounded-2xl p-6 text-center space-y-4 shadow-sm">
+            <Rocket className="w-10 h-10 text-[#f95959] mx-auto" />
+            <div className="text-5xl font-black text-[#f95959]">{multiplier.toFixed(2)}x</div>
+            {crashedAt && !crashRunning && (
+              <div className="text-xs text-rose-500">Crashed at {crashedAt}x</div>
+            )}
+            <div className="flex justify-center gap-3">
+              <button
+                disabled={crashRunning}
+                onClick={() => {
+                  setMultiplier(1.0);
+                  setCrashedAt(null);
+                  setCrashRunning(true);
+                }}
+                className="px-6 py-2.5 rounded-full daman-gradient text-white font-bold text-sm disabled:opacity-50"
+              >
+                Launch
+              </button>
+              <button
+                disabled={!crashRunning}
+                onClick={() => {
+                  setCrashRunning(false);
+                  setBalance((b) => Number((b + 100 * (multiplier - 1)).toFixed(2)));
+                }}
+                className="px-6 py-2.5 rounded-full bg-[#18b660] text-white font-bold text-sm disabled:opacity-50"
+              >
+                Cash Out
+              </button>
+            </div>
+          </div>
+        )}
+
+        {slug === "andar-bahar" && (
+          <div className="bg-white rounded-2xl p-6 text-center space-y-4 shadow-sm">
+            <Spade className="w-10 h-10 text-[#f95959] mx-auto" />
+            <div className="inline-block px-6 py-4 rounded-2xl bg-[#f7f8ff] border border-slate-200">
+              <div className="text-xs text-slate-400">Joker Card</div>
+              <div className="text-3xl font-bold text-[#1e2637]">{joker}</div>
+            </div>
+            {abResult && <div className="text-xs font-bold text-[#18b660]">{abResult}</div>}
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => {
+                  const win = Math.random() > 0.5;
+                  setBalance((b) => Number((b - 100 + (win ? 190 : 0)).toFixed(2)));
+                  setAbResult(win ? "ANDAR WON!" : "BAHAR WON!");
+                }}
+                className="px-6 py-2.5 rounded-full daman-gradient text-white font-bold text-sm"
+              >
+                ANDAR (1.9x)
+              </button>
+              <button
+                onClick={() => {
+                  const win = Math.random() > 0.5;
+                  setBalance((b) => Number((b - 100 + (win ? 200 : 0)).toFixed(2)));
+                  setAbResult(win ? "BAHAR WON!" : "ANDAR WON!");
+                }}
+                className="px-6 py-2.5 rounded-full bg-[#6da7f4] text-white font-bold text-sm"
+              >
+                BAHAR (2.0x)
+              </button>
+            </div>
+          </div>
+        )}
+
+        {slug === "mines" && (
+          <div className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-sm text-[#1e2637] flex items-center gap-1.5">
+                <Bomb className="w-4 h-4 text-[#f95959]" /> 5×5 Mines
+              </span>
+              <button
+                onClick={() => {
+                  setRevealed([]);
+                  setMinesHit(false);
+                }}
+                className="text-xs px-3 py-1 rounded-full bg-[#f7f8ff] text-[#f95959] font-semibold"
+              >
+                Reset
+              </button>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {Array.from({ length: 25 }, (_, i) => {
+                const isSafe = revealed.includes(i);
+                return (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      if (minesHit || isSafe) return;
+                      if (Math.random() < 0.12) {
+                        setMinesHit(true);
+                        setBalance((b) => b - 100);
+                      } else {
+                        setRevealed((r) => [...r, i]);
+                      }
+                    }}
+                    className={`aspect-square rounded-xl font-bold text-sm ${
+                      isSafe
+                        ? "bg-[#18b660] text-white"
+                        : minesHit
+                        ? "bg-[#fb5b5b] text-white"
+                        : "bg-[#f7f8ff] border border-slate-200"
+                    }`}
+                  >
+                    {isSafe ? "💎" : "?"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Betting Bottom Sheet Modal (Exact Reference Flow) */}
+      {betModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+          <div className="w-full max-w-[430px] bg-white rounded-t-3xl overflow-hidden shadow-2xl">
+            <div className={`${betModal.colorClass} p-4 text-center text-white`}>
+              <div className="text-base font-bold">Win Go {mode}</div>
+              <div className="mt-1 inline-block bg-white text-[#1e2637] px-6 py-1 rounded-lg text-xs font-bold">
+                Select {betModal.label}
+              </div>
+            </div>
+
+            <div className="p-4 space-y-4 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Balance</span>
+                <div className="flex gap-1.5">
+                  {[1, 10, 100, 1000].map((v) => (
+                    <button
+                      key={v}
+                      onClick={() => setBaseStake(v)}
+                      className={`px-2.5 py-1 rounded ${
+                        baseStake === v ? "bg-[#f95959] text-white" : "bg-[#f7f8ff] text-slate-600"
+                      }`}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Quantity</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="w-7 h-7 rounded bg-[#f95959] text-white font-bold"
+                  >
+                    -
+                  </button>
+                  <span className="px-4 py-1 bg-[#f7f8ff] rounded font-bold">{qty}</span>
+                  <button
+                    onClick={() => setQty((q) => q + 1)}
+                    className="w-7 h-7 rounded bg-[#f95959] text-white font-bold"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-1.5">
+                {multOptions.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMult(m)}
+                    className={`px-2 py-1 rounded ${
+                      mult === m ? "bg-[#f95959] text-white" : "bg-[#f7f8ff] text-slate-600"
+                    }`}
+                  >
+                    X{m}
+                  </button>
                 ))}
               </div>
             </div>
-            <div className="text-right">
-              <div className="text-[10px] text-zinc-400">Time remaining</div>
-              <div className="text-2xl font-black text-amber-300 font-mono">
-                00:{String(secondsLeft).padStart(2, "0")}
-              </div>
-              <div className="text-[10px] text-zinc-500">202612040016</div>
-            </div>
-          </div>
 
-          {/* Betting Controls */}
-          <div className="p-4 rounded-2xl bg-[#12161f] border border-amber-500/20 space-y-3">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 text-sm font-bold">
               <button
-                onClick={() => playWinGo("Green")}
-                className="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                onClick={() => setBetModal(null)}
+                className="py-3 bg-slate-100 text-slate-500"
               >
-                Green
+                Cancel
               </button>
               <button
-                onClick={() => playWinGo("Violet")}
-                className="py-2 rounded-xl bg-purple-600 text-white text-xs font-bold"
+                onClick={confirmBet}
+                className={`col-span-2 py-3 ${betModal.colorClass} text-white`}
               >
-                Violet
-              </button>
-              <button
-                onClick={() => playWinGo("Red")}
-                className="py-2 rounded-xl bg-rose-600 text-white text-xs font-bold"
-              >
-                Red
+                Total amount ₹{(baseStake * qty * mult).toFixed(2)}
               </button>
             </div>
-
-            <div className="grid grid-cols-5 gap-2">
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                <button
-                  key={n}
-                  onClick={() => playWinGo(String(n))}
-                  className="py-2 rounded-full bg-[#090b0f] border border-amber-500/30 text-amber-300 font-bold text-sm hover:border-amber-400"
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {multipliers.map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMult(m)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                    mult === m ? "gold-gradient text-black" : "bg-[#090b0f] text-zinc-400"
-                  }`}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => playWinGo("Big")}
-                className="py-2.5 rounded-xl bg-amber-500 text-black font-bold text-sm"
-              >
-                Big
-              </button>
-              <button
-                onClick={() => playWinGo("Small")}
-                className="py-2.5 rounded-xl bg-sky-500 text-black font-bold text-sm"
-              >
-                Small
-              </button>
-            </div>
-          </div>
-
-          {/* Game History Table */}
-          <div className="p-4 rounded-2xl bg-[#12161f] border border-amber-500/15 space-y-2">
-            <div className="text-xs font-bold text-amber-300">Game History</div>
-            <div className="grid grid-cols-4 text-[11px] text-zinc-400 pb-1 border-b border-white/10">
-              <span>Period</span>
-              <span className="text-center">Number</span>
-              <span className="text-center">Big Small</span>
-              <span className="text-right">Color</span>
-            </div>
-            {bsHistory.map((h, i) => (
-              <div key={i} className="grid grid-cols-4 text-xs py-1 border-b border-white/5">
-                <span className="text-zinc-400 truncate">{h.period}</span>
-                <span className="text-center font-bold text-amber-300">{h.num}</span>
-                <span className="text-center text-zinc-200">{h.size}</span>
-                <span className="text-right text-emerald-400">{h.color}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {slug === "crash" && (
-        <div className="p-6 rounded-2xl bg-[#12161f] border border-amber-500/20 text-center space-y-5">
-          <Rocket className="w-10 h-10 text-amber-300 mx-auto" />
-          <div className="text-5xl font-black gold-text">{multiplier.toFixed(2)}x</div>
-          {crashedAt && !crashRunning && (
-            <div className="text-xs text-red-400">Crashed at {crashedAt}x</div>
-          )}
-          <div className="flex justify-center gap-3">
-            <button
-              disabled={crashRunning}
-              onClick={() => {
-                setMultiplier(1.0);
-                setCrashedAt(null);
-                setCrashRunning(true);
-              }}
-              className="px-6 py-2.5 rounded-xl gold-gradient text-black font-bold text-sm disabled:opacity-50"
-            >
-              Launch
-            </button>
-            <button
-              disabled={!crashRunning}
-              onClick={() => {
-                setCrashRunning(false);
-                setBalance((b) => Number((b + wager * (multiplier - 1)).toFixed(2)));
-              }}
-              className="px-6 py-2.5 rounded-xl bg-emerald-500 text-black font-bold text-sm disabled:opacity-50"
-            >
-              Cash Out
-            </button>
-          </div>
-        </div>
-      )}
-
-      {slug === "andar-bahar" && (
-        <div className="p-6 rounded-2xl bg-[#12161f] border border-amber-500/20 text-center space-y-5">
-          <Spade className="w-10 h-10 text-amber-300 mx-auto" />
-          <div className="inline-block px-6 py-4 rounded-2xl bg-[#090b0f] border border-amber-500/40">
-            <div className="text-xs text-zinc-400">Joker Card</div>
-            <div className="text-3xl font-bold text-amber-300">{joker}</div>
-          </div>
-          {abResult && <div className="text-xs text-amber-200">{abResult}</div>}
-          <div className="flex justify-center gap-3">
-            <button
-              onClick={() => {
-                const win = Math.random() > 0.5;
-                setBalance((b) => Number((b - wager + (win ? wager * 1.9 : 0)).toFixed(2)));
-                setAbResult(win ? "ANDAR WON!" : "BAHAR WON!");
-              }}
-              className="px-6 py-2.5 rounded-xl gold-gradient text-black font-bold text-sm"
-            >
-              ANDAR (1.9x)
-            </button>
-            <button
-              onClick={() => {
-                const win = Math.random() > 0.5;
-                setBalance((b) => Number((b - wager + (win ? wager * 2.0 : 0)).toFixed(2)));
-                setAbResult(win ? "BAHAR WON!" : "ANDAR WON!");
-              }}
-              className="px-6 py-2.5 rounded-xl bg-[#090b0f] border border-amber-500/40 text-amber-300 font-bold text-sm"
-            >
-              BAHAR (2.0x)
-            </button>
-          </div>
-        </div>
-      )}
-
-      {slug === "mines" && (
-        <div className="p-5 rounded-2xl bg-[#12161f] border border-amber-500/20 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
-              <Bomb className="w-4 h-4" /> 5×5 Vault Mines ({mineCount})
-            </div>
-            <button
-              onClick={() => {
-                setRevealed([]);
-                setMinesHit(false);
-              }}
-              className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-lg bg-[#090b0f] border border-amber-500/30 text-amber-300"
-            >
-              <RefreshCw className="w-3 h-3" /> Reset
-            </button>
-          </div>
-          <div className="grid grid-cols-5 gap-2">
-            {Array.from({ length: 25 }, (_, i) => {
-              const isSafe = revealed.includes(i);
-              return (
-                <button
-                  key={i}
-                  onClick={() => {
-                    if (minesHit || isSafe) return;
-                    if (Math.random() < mineCount / 25) {
-                      setMinesHit(true);
-                      setBalance((b) => b - wager);
-                    } else {
-                      setRevealed((r) => [...r, i]);
-                    }
-                  }}
-                  className={`aspect-square rounded-xl border text-sm font-bold ${
-                    isSafe
-                      ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
-                      : minesHit
-                      ? "bg-red-500/20 border-red-500/40 text-red-300"
-                      : "bg-[#090b0f] border-amber-500/20"
-                  }`}
-                >
-                  {isSafe ? "💎" : "?"}
-                </button>
-              );
-            })}
           </div>
         </div>
       )}
