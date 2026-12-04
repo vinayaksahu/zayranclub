@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { X } from "lucide-react";
 import {
   Volume2,
   Dices,
@@ -48,8 +49,98 @@ const winners = [
 ];
 
 export default function HomePage() {
+  const [showPopup, setShowPopup] = useState(false);
+  const [noRemind, setNoRemind] = useState(false);
+  const [popupCfg, setPopupCfg] = useState({
+    enabled: true,
+    title: "Extra First Deposit Bonus",
+    subtitle: "Welcome to ZayranClub Demo! Claim bonus tiers on your virtual wallet.",
+    ctaText: "Deposit",
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("zayran_popup_settings");
+      const cfg = saved ? JSON.parse(saved) : popupCfg;
+      setPopupCfg(cfg);
+      const hiddenToday = localStorage.getItem("zayran_popup_hidden_today") === "1";
+      if (cfg.enabled && !hiddenToday) {
+        setShowPopup(true);
+      }
+    } catch {
+      setShowPopup(true);
+    }
+  }, []);
+
+  const closePopup = () => {
+    if (noRemind) {
+      localStorage.setItem("zayran_popup_hidden_today", "1");
+    }
+    setShowPopup(false);
+  };
+
   return (
     <div className="space-y-4">
+      {/* Login / Dashboard Entry Popup (Admin Configurable) */}
+      {showPopup && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-[360px] bg-white rounded-3xl overflow-hidden shadow-2xl">
+            <div className="daman-gradient p-4 text-white text-center relative">
+              <button
+                onClick={closePopup}
+                className="absolute right-3 top-3 p-1 rounded-full bg-white/20 text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="text-base font-extrabold">{popupCfg.title}</div>
+              <div className="text-[11px] opacity-90 mt-0.5">{popupCfg.subtitle}</div>
+            </div>
+            <div className="p-3.5 space-y-2 max-h-64 overflow-y-auto">
+              {[
+                { dep: "₹200", bonus: "+ ₹20.00" },
+                { dep: "₹500", bonus: "+ ₹50.00" },
+                { dep: "₹1,000", bonus: "+ ₹100.00" },
+                { dep: "₹5,000", bonus: "+ ₹500.00" },
+              ].map((t, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-[#f7f8ff] border border-slate-100 text-xs"
+                >
+                  <div>
+                    <div className="font-bold text-[#1e2637]">First deposit {t.dep}</div>
+                    <div className="text-[11px] text-[#f95959] font-semibold">Bonus {t.bonus}</div>
+                  </div>
+                  <Link
+                    href="/wallet"
+                    onClick={closePopup}
+                    className="px-3 py-1 rounded-full daman-gradient text-white font-bold text-[11px]"
+                  >
+                    {popupCfg.ctaText}
+                  </Link>
+                </div>
+              ))}
+            </div>
+            <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <label className="flex items-center gap-1.5 text-slate-500">
+                <input
+                  type="checkbox"
+                  checked={noRemind}
+                  onChange={(e) => setNoRemind(e.target.checked)}
+                  className="accent-[#f95959]"
+                />
+                No more reminders today
+              </label>
+              <Link
+                href="/rewards"
+                onClick={closePopup}
+                className="px-4 py-1.5 rounded-full daman-gradient text-white font-bold text-xs"
+              >
+                Activity
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
       {/* 1. Promo Banner Carousel */}
       <div className="rounded-2xl p-4 daman-gradient text-white shadow-md relative overflow-hidden">
         <div className="text-[10px] font-bold uppercase tracking-widest opacity-90">

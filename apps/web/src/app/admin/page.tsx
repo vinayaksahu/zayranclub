@@ -21,11 +21,34 @@ const adminSections = [
   "Admin Users",
   "Roles & Permissions",
   "Audit Logs",
+  "Popup Settings",
   "System Settings",
 ];
 
 export default function AdminPage() {
   const [active, setActive] = useState("Dashboard");
+  const [popupEnabled, setPopupEnabled] = useState(true);
+  const [popupTitle, setPopupTitle] = useState("Extra First Deposit Bonus");
+  const [popupSubtitle, setPopupSubtitle] = useState(
+    "Welcome to ZayranClub Demo! Claim bonus tiers on your virtual wallet."
+  );
+  const [popupCta, setPopupCta] = useState("Deposit");
+  const [savedMsg, setSavedMsg] = useState("");
+
+  const savePopupSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    localStorage.setItem(
+      "zayran_popup_settings",
+      JSON.stringify({
+        enabled: popupEnabled,
+        title: popupTitle,
+        subtitle: popupSubtitle,
+        ctaText: popupCta,
+      })
+    );
+    localStorage.removeItem("zayran_popup_hidden_today");
+    setSavedMsg("Popup settings saved! Refresh Home to preview.");
+  };
 
   return (
     <div className="space-y-6">
@@ -71,11 +94,59 @@ export default function AdminPage() {
 
       <div className="p-6 rounded-2xl bg-[#12161f] border border-amber-500/20">
         <h2 className="text-lg font-bold mb-2">{active}</h2>
-        <p className="text-xs text-zinc-400">
-          Auditable management view for <span className="text-amber-300">{active}</span>. All
-          balance adjustments and sandbox approvals write immutable records to{" "}
-          <code>admin_logs</code> and <code>wallet_transactions</code>.
-        </p>
+        {active === "Popup Settings" ? (
+          <form onSubmit={savePopupSettings} className="space-y-3 max-w-md text-xs">
+            <label className="flex items-center gap-2 text-zinc-200 font-semibold">
+              <input
+                type="checkbox"
+                checked={popupEnabled}
+                onChange={(e) => setPopupEnabled(e.target.checked)}
+                className="accent-amber-400"
+              />
+              Enable Dashboard Entry Popup
+            </label>
+            <div>
+              <label className="block text-zinc-400 mb-1">Popup Title</label>
+              <input
+                type="text"
+                value={popupTitle}
+                onChange={(e) => setPopupTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-amber-500/25 text-zinc-100"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-400 mb-1">Popup Subtitle</label>
+              <input
+                type="text"
+                value={popupSubtitle}
+                onChange={(e) => setPopupSubtitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-amber-500/25 text-zinc-100"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-400 mb-1">CTA Button Text</label>
+              <input
+                type="text"
+                value={popupCta}
+                onChange={(e) => setPopupCta(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-amber-500/25 text-zinc-100"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl gold-gradient text-black font-bold"
+            >
+              Save Popup Settings
+            </button>
+            {savedMsg && <div className="text-emerald-400 font-semibold">{savedMsg}</div>}
+          </form>
+        ) : (
+          <p className="text-xs text-zinc-400">
+            Auditable management view for <span className="text-amber-300">{active}</span>. All
+            balance adjustments and sandbox approvals write immutable records to{" "}
+            <code>admin_logs</code> and <code>wallet_transactions</code>.
+          </p>
+        )}
       </div>
     </div>
   );
