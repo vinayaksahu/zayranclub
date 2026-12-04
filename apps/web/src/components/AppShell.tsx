@@ -3,102 +3,95 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Home,
-  Gift,
-  Users,
-  Wallet,
-  User,
-  Bell,
-  Headphones,
-  ShieldCheck,
-} from "lucide-react";
-
-const bottomTabs = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/rewards", label: "Activity", icon: Gift },
-  { href: "/referrals", label: "Promotion", icon: Users },
-  { href: "/wallet", label: "Wallet", icon: Wallet },
-  { href: "/profile", label: "Account", icon: User },
-];
+import { Home, Gift, Users, Wallet, User, Sparkles } from "lucide-react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="min-h-screen bg-[#090b0f] text-zinc-100 flex flex-col">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-amber-500/20 bg-[#12161f]/95 backdrop-blur">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl gold-gradient flex items-center justify-center text-black font-black text-sm">
+    <div className="min-h-screen bg-[#050608] text-zinc-100 flex justify-center">
+      {/* Centered Mobile-First App Container (matches reference 430px shell) */}
+      <div className="w-full max-w-[440px] min-h-screen bg-[#0b0e14] border-x border-amber-500/15 flex flex-col relative shadow-2xl">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-40 px-4 py-3 bg-[#12161f]/95 backdrop-blur border-b border-amber-500/15 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="h-7 w-7 rounded-lg gold-gradient flex items-center justify-center text-black font-black text-xs">
               Z
             </div>
-            <div>
-              <div className="text-base font-extrabold tracking-wide gold-text leading-none">
-                ZAYRAN CLUB
-              </div>
-              <div className="text-[10px] text-amber-400/70 tracking-widest uppercase">
-                Dubai Royal Gaming
-              </div>
-            </div>
+            <span className="font-extrabold tracking-wide gold-text text-base">ZayranClub</span>
           </Link>
-
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/notifications"
-              className="p-2 rounded-xl bg-[#171c28] border border-amber-500/20 text-amber-300 hover:border-amber-400/50"
-              title="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/support"
-              className="p-2 rounded-xl bg-[#171c28] border border-amber-500/20 text-amber-300 hover:border-amber-400/50"
-              title="Customer Service"
-            >
-              <Headphones className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/admin"
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#171c28] border border-amber-500/25 text-xs text-amber-300"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" /> Admin
-            </Link>
+          <div className="flex items-center gap-2">
             <Link
               href="/login"
-              className="px-3.5 py-1.5 rounded-xl gold-gradient text-black text-xs font-bold"
+              className="px-3 py-1 rounded-lg border border-amber-500/40 text-amber-300 text-xs font-semibold"
             >
               Log in
             </Link>
+            <Link
+              href="/register"
+              className="px-3 py-1 rounded-lg gold-gradient text-black text-xs font-bold"
+            >
+              Register
+            </Link>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-24">{children}</main>
+        {/* Main Content */}
+        <main className="flex-1 px-3.5 py-4 pb-24 space-y-4">{children}</main>
 
-      {/* 5-Tab Bottom Navigation (Reference-matched) */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#12161f]/95 backdrop-blur border-t border-amber-500/20">
-        <div className="max-w-5xl mx-auto flex justify-around items-center py-2">
-          {bottomTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = pathname === tab.href;
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] transition ${
-                  active ? "text-amber-300 font-semibold" : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <Icon className={`w-5 h-5 ${active ? "text-amber-300" : ""}`} />
-                <span>{tab.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+        {/* 5-Tab Bottom Navigation with Raised Center Wheel */}
+        <nav className="fixed bottom-0 w-full max-w-[440px] z-40 bg-[#12161f]/95 backdrop-blur border-t border-amber-500/20 px-2 py-1.5 flex items-end justify-around">
+          <Link
+            href="/"
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname === "/" ? "text-amber-300 font-semibold" : "text-zinc-400"
+            }`}
+          >
+            <Home className="w-5 h-5" />
+            <span>Home</span>
+          </Link>
+
+          <Link
+            href="/rewards"
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname === "/rewards" ? "text-amber-300 font-semibold" : "text-zinc-400"
+            }`}
+          >
+            <Gift className="w-5 h-5" />
+            <span>Activity</span>
+          </Link>
+
+          {/* Raised Center Spin / Bonus Button */}
+          <Link href="/rewards" className="flex flex-col items-center -mt-5">
+            <div className="w-12 h-12 rounded-full gold-gradient p-0.5 shadow-lg shadow-amber-500/25 flex items-center justify-center">
+              <div className="w-full h-full rounded-full bg-[#12161f] flex items-center justify-center">
+                <Sparkles className="w-5 h-5 text-amber-300" />
+              </div>
+            </div>
+            <span className="text-[10px] font-bold text-amber-300 mt-0.5">Get 500</span>
+          </Link>
+
+          <Link
+            href="/referrals"
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname === "/referrals" ? "text-amber-300 font-semibold" : "text-zinc-400"
+            }`}
+          >
+            <Users className="w-5 h-5" />
+            <span>Promotion</span>
+          </Link>
+
+          <Link
+            href="/profile"
+            className={`flex flex-col items-center gap-0.5 text-[10px] ${
+              pathname === "/profile" ? "text-amber-300 font-semibold" : "text-zinc-400"
+            }`}
+          >
+            <User className="w-5 h-5" />
+            <span>Account</span>
+          </Link>
+        </nav>
+      </div>
     </div>
   );
 }
