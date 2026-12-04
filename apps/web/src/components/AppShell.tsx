@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, Gift, Users, User, ChevronLeft, Headphones, Volume2, Sparkles } from "lucide-react";
@@ -9,6 +9,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isGamePage = pathname.startsWith("/games/");
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    const checkAuth = () => {
+      try {
+        setIsLoggedIn(Boolean(localStorage.getItem("zayran_user")));
+      } catch {
+        setIsLoggedIn(false);
+      }
+    };
+    checkAuth();
+    window.addEventListener("zayran-auth-change", checkAuth);
+    return () => window.removeEventListener("zayran-auth-change", checkAuth);
+  }, [pathname]);
 
   return (
     <div className="min-h-screen bg-[#9195a3] text-[#1e2637] flex justify-center">
@@ -73,8 +88,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* 5-Tab Bottom Navigation (hidden on game screens like reference) */}
-        {!isGamePage && (
+        {/* 5-Tab Bottom Navigation (only visible when logged in, and hidden on game/auth screens) */}
+        {isLoggedIn && !isGamePage && !isAuthPage && (
           <nav className="fixed bottom-0 w-full max-w-[430px] z-40 bg-white border-t border-slate-100 px-2 py-1.5 flex items-end justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
             <Link
               href="/"
