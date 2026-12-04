@@ -1,115 +1,164 @@
+"use client";
+
+import React, { useState } from "react";
 import Link from "next/link";
-import { Sparkles, ArrowRight, Dices, Rocket, Spade, Bomb } from "lucide-react";
+import { Volume2, Dices, Rocket, Spade, Bomb, Trophy, ArrowRight } from "lucide-react";
+
+const categories = ["All", "Lottery", "Crash", "Cards", "Mines"] as const;
 
 const games = [
   {
     slug: "big-small",
+    category: "Lottery",
     name: "Royal Big Small",
-    desc: "Server-authoritative 3-dice prediction with instant demo settlement.",
+    subtitle: "3-Dice Prediction • 1.96x",
     icon: Dices,
-    tag: "1.96x Payout",
+    badge: "HOT",
   },
   {
     slug: "crash",
-    name: "Royal Ascent Crash",
-    desc: "Real-time WebSocket multiplier curve. Cash out before the crash.",
+    category: "Crash",
+    name: "Royal Ascent",
+    subtitle: "Live Multiplier • Up to 1000x",
     icon: Rocket,
-    tag: "Up to 1000x",
+    badge: "LIVE",
   },
   {
     slug: "andar-bahar",
+    category: "Cards",
     name: "Dubai Andar Bahar",
-    desc: "Classic 52-card CSPRNG shuffle with live Andar/Bahar dealing.",
+    subtitle: "52-Card CSPRNG Deal",
     icon: Spade,
-    tag: "Classic",
+    badge: "POPULAR",
   },
   {
     slug: "mines",
+    category: "Mines",
     name: "Vault Mines",
-    desc: "5×5 royal vault grid. Reveal safe gems and cash out anytime.",
+    subtitle: "5×5 Grid • Progressive",
     icon: Bomb,
-    tag: "5×5 Grid",
+    badge: "NEW",
   },
 ];
 
+const liveWinners = [
+  { user: "Mem***842", game: "Royal Ascent", amount: "+2,450.00 ZC" },
+  { user: "Mem***119", game: "Royal Big Small", amount: "+980.00 ZC" },
+  { user: "Mem***503", game: "Vault Mines", amount: "+1,620.00 ZC" },
+  { user: "Mem***774", game: "Dubai Andar Bahar", amount: "+760.00 ZC" },
+];
+
 export default function HomePage() {
+  const [activeCat, setActiveCat] = useState<(typeof categories)[number]>("All");
+
+  const filtered = activeCat === "All" ? games : games.filter((g) => g.category === activeCat);
+
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl p-6 md:p-10 bg-gradient-to-br from-[#171c28] via-[#12161f] to-[#090b0f] border border-amber-500/25">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-medium mb-4">
-          <Sparkles className="w-3.5 h-3.5" /> Dubai Luxury Virtual Gaming
+    <div className="space-y-5">
+      {/* Hero Banner */}
+      <section className="rounded-2xl p-6 bg-gradient-to-r from-[#1b202c] via-[#141822] to-[#0f131b] border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-semibold mb-2">
+            DUBAI VIP DEMO EDITION
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold gold-text">
+            ZayranClub Royal Arena
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-lg">
+            Provably fair virtual-credit gaming. Instant demo settlement, referral rewards, and
+            USDT TRC20/BEP20 sandbox architecture.
+          </p>
         </div>
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-3">
-          Experience <span className="gold-text">Royal Precision</span>
-        </h1>
-        <p className="text-zinc-400 max-w-2xl text-sm md:text-base mb-6">
-          Play four original, provably fair virtual-credit games powered by cryptographically secure
-          server-side randomness. Non-redeemable demo credits only.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/lobby"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl gold-gradient text-black font-bold text-sm"
-          >
-            Enter Gaming Lobby <ArrowRight className="w-4 h-4" />
-          </Link>
+        <div className="flex gap-2.5 shrink-0">
           <Link
             href="/wallet"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#171c28] border border-amber-500/30 text-amber-200 font-semibold text-sm"
+            className="px-4 py-2 rounded-xl gold-gradient text-black font-bold text-xs"
           >
-            View Virtual Wallet
+            Deposit / Wallet
+          </Link>
+          <Link
+            href="/lobby"
+            className="px-4 py-2 rounded-xl bg-[#171c28] border border-amber-500/30 text-amber-300 font-semibold text-xs"
+          >
+            Full Lobby
           </Link>
         </div>
       </section>
 
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Virtual Balance", value: "10,000.00 ZC" },
-          { label: "Total Rewards", value: "1,250.00 ZC" },
-          { label: "Referrals", value: "14 Players" },
-          { label: "Game Rounds", value: "86 Rounds" },
-        ].map((stat) => (
-          <div
-            key={stat.label}
-            className="p-4 rounded-xl bg-[#12161f] border border-amber-500/15"
-          >
-            <div className="text-xs text-zinc-400">{stat.label}</div>
-            <div className="text-lg md:text-xl font-bold text-amber-300 mt-1">{stat.value}</div>
-          </div>
-        ))}
-      </section>
+      {/* Announcement Marquee */}
+      <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#12161f] border border-amber-500/15 text-xs text-amber-200/90">
+        <Volume2 className="w-4 h-4 text-amber-400 shrink-0" />
+        <span className="truncate">
+          Notice: ZayranClub is currently running in Virtual-Credit Demo Mode. All games use
+          cryptographically secure server-side RNG.
+        </span>
+      </div>
 
-      <section>
-        <h2 className="text-xl font-bold mb-4">Featured Original Games</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {games.map((g) => {
-            const Icon = g.icon;
-            return (
-              <Link
-                key={g.slug}
-                href={`/games/${g.slug}`}
-                className="group p-5 rounded-2xl bg-[#12161f] border border-amber-500/15 hover:border-amber-400/50 transition flex flex-col justify-between"
-              >
+      {/* Category Filter Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setActiveCat(cat)}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition ${
+              activeCat === cat
+                ? "gold-gradient text-black font-bold"
+                : "bg-[#12161f] border border-amber-500/15 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Game Grid */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {filtered.map((g) => {
+          const Icon = g.icon;
+          return (
+            <Link
+              key={g.slug}
+              href={`/games/${g.slug}`}
+              className="group p-5 rounded-2xl bg-[#12161f] border border-amber-500/20 hover:border-amber-400/60 transition flex items-center justify-between"
+            >
+              <div className="flex items-center gap-4">
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                  <Icon className="w-7 h-7" />
+                </div>
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-300">
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    <span className="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 font-medium">
-                      {g.tag}
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-base group-hover:text-amber-300 transition">
+                      {g.name}
+                    </h2>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">
+                      {g.badge}
                     </span>
                   </div>
-                  <h3 className="font-bold text-lg group-hover:text-amber-300 transition">
-                    {g.name}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-1.5">{g.desc}</p>
+                  <p className="text-xs text-zinc-400 mt-0.5">{g.subtitle}</p>
                 </div>
-                <div className="mt-5 text-xs font-semibold text-amber-300 flex items-center gap-1">
-                  Play Demo <ArrowRight className="w-3.5 h-3.5" />
-                </div>
-              </Link>
-            );
-          })}
+              </div>
+              <ArrowRight className="w-4 h-4 text-amber-300 group-hover:translate-x-1 transition" />
+            </Link>
+          );
+        })}
+      </section>
+
+      {/* Winning Information */}
+      <section className="p-5 rounded-2xl bg-[#12161f] border border-amber-500/15 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+          <Trophy className="w-4 h-4" /> Winning Information
+        </div>
+        <div className="space-y-2">
+          {liveWinners.map((w, i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#090b0f] border border-white/5 text-xs"
+            >
+              <span className="text-zinc-300 font-medium">{w.user}</span>
+              <span className="text-zinc-400">{w.game}</span>
+              <span className="text-emerald-400 font-bold">{w.amount}</span>
+            </div>
+          ))}
         </div>
       </section>
     </div>
