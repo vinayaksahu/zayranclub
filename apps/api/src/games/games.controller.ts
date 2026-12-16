@@ -1,17 +1,41 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { GameEngineService } from './game-engine.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Controller('games')
 export class GamesController {
-  constructor(private readonly engine: GameEngineService) {}
+  constructor(
+    private readonly engine: GameEngineService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Get()
-  listGames() {
+  async listGames() {
+    try {
+      const dbGames = await this.prisma.game.findMany({ orderBy: { createdAt: 'asc' } });
+      if (dbGames.length > 0) {
+        return dbGames.map((g) => ({
+          id: g.id,
+          type: g.type,
+          name: g.name,
+          description: g.description,
+          isActive: g.isActive,
+          minWager: Number(g.minWager),
+          maxWager: Number(g.maxWager),
+          config: g.config,
+        }));
+      }
+    } catch {
+      // Fallback when offline
+    }
     return [
-      { id: 'big-small', type: 'BIG_SMALL', name: 'Royal Big Small', minWager: 10, maxWager: 10000 },
-      { id: 'crash', type: 'CRASH', name: 'Royal Ascent Crash', minWager: 10, maxWager: 10000 },
-      { id: 'andar-bahar', type: 'ANDAR_BAHAR', name: 'Dubai Andar Bahar', minWager: 10, maxWager: 10000 },
-      { id: 'mines', type: 'MINES', name: 'Vault Mines', minWager: 10, maxWager: 10000 },
+      { id: 'big-small', type: 'BIG_SMALL', name: 'Royal Big Small (Win Go)', isActive: true, minWager: 10, maxWager: 10000 },
+      { id: 'crash', type: 'CRASH', name: 'Royal Ascent Crash', isActive: true, minWager: 10, maxWager: 10000 },
+      { id: 'andar-bahar', type: 'ANDAR_BAHAR', name: 'Dubai Andar Bahar', isActive: true, minWager: 10, maxWager: 10000 },
+      { id: 'mines', type: 'MINES', name: 'Vault Mines', isActive: true, minWager: 10, maxWager: 10000 },
+      { id: 'rummy', type: 'RUMMY', name: 'Royal Rummy', isActive: true, minWager: 20, maxWager: 10000 },
+      { id: 'k3-lotre', type: 'K3_LOTRE', name: 'K3 Lotre', isActive: true, minWager: 10, maxWager: 5000 },
+      { id: '5d-lotre', type: 'FIVE_D_LOTRE', name: '5D Lotre', isActive: true, minWager: 10, maxWager: 5000 },
     ];
   }
 
@@ -23,6 +47,11 @@ export class GamesController {
   @Post('andar-bahar/play')
   playAndarBahar(@Body() body: { choice: 'ANDAR' | 'BAHAR'; wager: number }) {
     return this.engine.playAndarBahar(body.choice, Number(body.wager));
+  }
+
+  @Post('rummy/play')
+  playRummy(@Body() body: { wager: number; mode?: 'POINTS' | 'POOL' | 'DEALS' }) {
+    return this.engine.playRummy(Number(body.wager), body.mode || 'POINTS');
   }
 
   @Post('mines/start')

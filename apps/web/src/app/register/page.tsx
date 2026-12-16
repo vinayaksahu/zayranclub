@@ -2,9 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Smartphone, Lock, Gift, Eye, EyeOff } from "lucide-react";
+import {
+  ZayranUser,
+  loadZayranStore,
+  saveZayranStore,
+  setSessionUser,
+  tryApiFetch,
+} from "@/lib/zayran-store";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [countryCode, setCountryCode] = useState("+91");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -15,8 +24,21 @@ export default function RegisterPage() {
   const [agreed, setAgreed] = useState(true);
   const [msg, setMsg] = useState("");
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    const store = loadZayranStore();
+    if (!store.platform.allowRegistrations) {
+      setMsg("New registrations are currently paused by admin.");
+      return;
+    }
+    if (store.platform.requireInviteCode && !inviteCode.trim()) {
+      setMsg("An invite code is required to register.");
+      return;
+    }
+    if (password.length < 6) {
+      setMsg("Password must be at least 6 characters.");
+      return;
+    }
     if (password !== confirmPassword) {
       setMsg("Passwords do not match!");
       return;
@@ -25,7 +47,52 @@ export default function RegisterPage() {
       setMsg("Please agree to the Privacy Agreement.");
       return;
     }
-    setMsg(`Account ${countryCode} ${phone} registered with 10,000.00 ZC demo credits!`);
+
+    const cleanPhone = phone.trim();
+    if (store.users.some((u) => u.phone === cleanPhone)) {
+      setMsg("Phone number already registered.");
+      return;
+    }
+
+    const uid = `ZC${1011 + store.users.length}`;
+    const bonus = store.platform.defaultWelcomeBonus;
+    const newUser: ZayranUser = {
+      id: `usr-${Date.now()}`,
+      uid,
+      phone: cleanPhone,
+      email: null,
+      password,
+      displayName: `MEMBER${cleanPhone.slice(-4)}`,
+      role: "PLAYER",
+      vipTier: "VIP0",
+      country: countryCode === "+971" ? "AE" : "IN",
+      status: "ACTIVE",
+      balance: bonus,
+      locked: 0,
+      referralCode: `ZAY${uid}`,
+      twoFactorEnabled: false,
+      totalWager: 0,
+      totalDeposits: 0,
+      totalWithdrawals: 0,
+      referralsCount: 0,
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    };
+
+    saveZayranStore({ ...store, users: [newUser, ...store.users] });
+    setSessionUser(newUser);
+
+    await tryApiFetch("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        phone: cleanPhone,
+        password,
+        referralCode: inviteCode.trim() || undefined,
+      }),
+    });
+
+    setMsg(`Account ${countryCode} ${cleanPhone} registered with ₹${bonus.toLocaleString("en-IN")} ZC!`);
+    setTimeout(() => router.push("/"), 800);
   };
 
   return (

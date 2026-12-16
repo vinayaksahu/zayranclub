@@ -8,6 +8,7 @@ import { Home, Gift, Users, User, ChevronLeft, Headphones, Volume2, Sparkles, Ma
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const isAdminPage = pathname.startsWith("/admin");
   const isGamePage = pathname.startsWith("/games/");
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -24,6 +25,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("zayran-auth-change", checkAuth);
     return () => window.removeEventListener("zayran-auth-change", checkAuth);
   }, [pathname]);
+
+  if (isAdminPage) {
+    return <div className="min-h-screen w-full bg-[#f4f6fb] text-[#1e2637]">{children}</div>;
+  }
 
   return (
     <div className="min-h-screen bg-[#9195a3] text-[#1e2637] flex justify-center">

@@ -18,6 +18,9 @@ enum GameType {
   CRASH
   ANDAR_BAHAR
   MINES
+  RUMMY
+  K3_LOTRE
+  FIVE_D_LOTRE
 }
 
 enum TransactionType {
@@ -44,6 +47,7 @@ enum RequestStatus {
 
 model User {
   id           String     @id @default(cuid())
+  uid          String?    @unique
   email        String?    @unique
   phone        String?    @unique
   passwordHash String

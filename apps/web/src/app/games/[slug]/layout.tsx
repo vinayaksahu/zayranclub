@@ -6,6 +6,7 @@ export function generateStaticParams() {
     { slug: "crash" },
     { slug: "andar-bahar" },
     { slug: "mines" },
+    { slug: "rummy" },
   ];
 }
 

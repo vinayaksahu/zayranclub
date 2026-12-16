@@ -23,6 +23,20 @@ export interface AndarBaharOutcome {
   outcomeHash: string;
 }
 
+export interface RummyOutcome {
+  jokerRank: string;
+  playerHand: string[];
+  dealerHand: string[];
+  playerScore: number;
+  dealerScore: number;
+  winner: 'PLAYER' | 'DEALER';
+  isWin: boolean;
+  multiplier: number;
+  payout: number;
+  serverSeed: string;
+  outcomeHash: string;
+}
+
 @Injectable()
 export class GameEngineService {
   generateServerSeed(): string {
@@ -130,5 +144,57 @@ export class GameEngineService {
     }
     // 3% house edge
     return Number((0.97 / prob).toFixed(4));
+  }
+
+  // GAME 5: ROYAL RUMMY (13-card simplified points round)
+  playRummy(wager: number, mode: 'POINTS' | 'POOL' | 'DEALS' = 'POINTS'): RummyOutcome {
+    const serverSeed = this.generateServerSeed();
+    const suits = ['♠', '♥', '♦', '♣'];
+    const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const deck: string[] = [];
+    for (const s of suits) {
+      for (const r of ranks) {
+        deck.push(`${r}${s}`);
+      }
+    }
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(0, i + 1);
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+
+    const jokerRank = deck[0].slice(0, -1);
+    const playerHand = deck.slice(1, 14);
+    const dealerHand = deck.slice(14, 27);
+
+    const scoreHand = (hand: string[]) =>
+      hand.reduce((acc, card) => {
+        const rank = card.slice(0, -1);
+        if (rank === jokerRank) return acc;
+        if (rank === 'A' || rank === 'K' || rank === 'Q' || rank === 'J' || rank === '10') return acc + 10;
+        return acc + Number(rank);
+      }, 0);
+
+    const playerScore = scoreHand(playerHand);
+    const dealerScore = scoreHand(dealerHand);
+    const winner: 'PLAYER' | 'DEALER' = playerScore <= dealerScore ? 'PLAYER' : 'DEALER';
+    const isWin = winner === 'PLAYER';
+    const baseMult = mode === 'DEALS' ? 1.92 : mode === 'POOL' ? 1.94 : 1.95;
+    const multiplier = isWin ? baseMult : 0;
+    const payout = Number((wager * multiplier).toFixed(2));
+    const outcomeHash = this.hashOutcome(serverSeed, { jokerRank, playerScore, dealerScore, winner, mode });
+
+    return {
+      jokerRank,
+      playerHand,
+      dealerHand,
+      playerScore,
+      dealerScore,
+      winner,
+      isWin,
+      multiplier,
+      payout,
+      serverSeed,
+      outcomeHash,
+    };
   }
 }

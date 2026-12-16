@@ -3,6 +3,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronUp, KeyRound } from "lucide-react";
+import {
+  ADMIN_CREDENTIALS,
+  DUMMY_USERS,
+  authenticateCredentials,
+  isAdminRole,
+} from "@/lib/zayran-store";
 
 const countryCodes = [
   { code: "+91", name: "India" },
@@ -34,29 +41,33 @@ export default function LoginPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showDemoList, setShowDemoList] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    const cleanId = identifier.trim();
+    setLoading(true);
+    const res = await authenticateCredentials(identifier, password);
+    setLoading(false);
 
-    if (mode === "phone" && cleanId === "9399154277" && password === "lundpudi5400") {
-      localStorage.setItem(
-        "zayran_user",
-        JSON.stringify({
-          id: "cmx8yvvip0002m2qi4539buwq",
-          phone: "9399154277",
-          role: "PLAYER",
-          vipTier: "VIP2",
-          balance: 10000.0,
-        })
-      );
-      window.dispatchEvent(new Event("zayran-auth-change"));
-      router.push("/");
+    if (!res.ok) {
+      setError(res.error);
       return;
     }
 
-    setError("Invalid phone/email or password.");
+    if (isAdminRole(res.user.role)) {
+      router.push("/admin");
+    } else {
+      router.push("/");
+    }
+  };
+
+  const fillAccount = (id: string, pw: string, targetMode: "phone" | "email") => {
+    setMode(targetMode);
+    setIdentifier(id);
+    setPassword(pw);
+    setError("");
   };
 
   return (
@@ -64,7 +75,7 @@ export default function LoginPage() {
       <div className="daman-header-gradient -mx-3 -mt-3 px-4 py-5 text-white">
         <h1 className="text-lg font-bold">Log in</h1>
         <p className="text-[11px] opacity-90 mt-1">
-          Please log in with your phone number or email
+          Please log in with your phone number, email, or User ID
         </p>
       </div>
 
@@ -75,7 +86,7 @@ export default function LoginPage() {
             mode === "phone" ? "border-[#f95959] text-[#f95959]" : "border-transparent text-slate-400"
           }`}
         >
-          Phone Number
+          Phone / User ID
         </button>
         <button
           onClick={() => setMode("email")}
@@ -90,7 +101,7 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit} className="space-y-3 bg-white p-4 rounded-2xl shadow-sm">
         <div>
           <label className="text-xs font-semibold text-slate-600 block mb-1">
-            {mode === "phone" ? "Phone number" : "Email"}
+            {mode === "phone" ? "Phone number or UID" : "Email"}
           </label>
           {mode === "phone" ? (
             <div className="flex gap-2">
@@ -106,11 +117,11 @@ export default function LoginPage() {
                 ))}
               </select>
               <input
-                type="tel"
+                type="text"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Please enter the phone number"
+                placeholder="Phone or UID (e.g. 9000000001)"
                 className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#f7f8ff] border border-slate-200 text-sm"
               />
             </div>
@@ -120,7 +131,7 @@ export default function LoginPage() {
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Enter email"
+              placeholder="Enter email (e.g. user1@zayran.demo)"
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#f7f8ff] border border-slate-200 text-sm"
             />
           )}
@@ -140,13 +151,17 @@ export default function LoginPage() {
           <label className="flex items-center gap-1.5">
             <input type="checkbox" className="accent-[#f95959]" /> Remember password
           </label>
-          <Link href="/forgot-password" className="text-[#f95959]">
-            Forgot password?
+          <Link href="/admin" className="text-[#f95959] font-semibold">
+            Admin Console
           </Link>
         </div>
         {error && <div className="text-xs text-[#fb5b5b] text-center font-semibold">{error}</div>}
-        <button type="submit" className="w-full py-2.5 rounded-full daman-gradient text-white font-bold text-sm shadow">
-          Log in
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full py-2.5 rounded-full daman-gradient text-white font-bold text-sm shadow disabled:opacity-50"
+        >
+          {loading ? "Signing in..." : "Log in"}
         </button>
         <Link
           href="/register"
@@ -155,6 +170,69 @@ export default function LoginPage() {
           Register
         </Link>
       </form>
+
+      {/* Collapsible Demo Accounts Helper */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowDemoList((v) => !v)}
+          className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-[#1e2637]"
+        >
+          <span className="flex items-center gap-1.5">
+            <KeyRound className="w-4 h-4 text-[#f95959]" />
+            Demo Accounts (10 Users + Admin)
+          </span>
+          {showDemoList ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+
+        {showDemoList && (
+          <div className="px-3.5 pb-3.5 space-y-2 border-t border-slate-100 pt-2.5 text-[11px]">
+            <div className="font-bold text-slate-500 uppercase text-[10px]">Admin Accounts</div>
+            {ADMIN_CREDENTIALS.map((adm) => (
+              <button
+                key={adm.id}
+                type="button"
+                onClick={() => fillAccount(adm.email || adm.uid, adm.password, "email")}
+                className="w-full text-left p-2 rounded-xl bg-slate-900 text-white flex items-center justify-between"
+              >
+                <div>
+                  <div className="font-bold">{adm.displayName} ({adm.role})</div>
+                  <div className="text-[10px] text-slate-300 font-mono">
+                    {adm.email} | {adm.password}
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-[#f95959] text-[10px] font-bold">Fill</span>
+              </button>
+            ))}
+
+            <div className="font-bold text-slate-500 uppercase text-[10px] pt-1">
+              10 Dummy Players (Tap to Fill)
+            </div>
+            <div className="space-y-1.5 max-h-56 overflow-y-auto">
+              {DUMMY_USERS.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => fillAccount(u.phone || u.uid, u.password, "phone")}
+                  className="w-full text-left p-2 rounded-xl bg-[#f7f8ff] border border-slate-200 flex items-center justify-between"
+                >
+                  <div>
+                    <div className="font-bold text-[#1e2637]">
+                      {u.displayName} ({u.uid}) • {u.status}
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-mono">
+                      {u.phone} | {u.password}
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[#f95959] text-[10px] font-bold">
+                    Fill
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

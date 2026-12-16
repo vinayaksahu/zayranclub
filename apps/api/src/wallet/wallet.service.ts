@@ -63,4 +63,49 @@ export class WalletService {
       },
     });
   }
+
+  async getUserSummary(userId?: string) {
+    if (!userId) {
+      return {
+        userId: 'demo-player',
+        virtualBalance: 10000.0,
+        totalRewards: 1250.0,
+        totalReferrals: 14,
+        totalRounds: 86,
+        currency: 'ZAYRAN_CREDITS',
+      };
+    }
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          wallet: true,
+          _count: { select: { referrals: true, gameResults: true } },
+          rewards: { select: { amount: true } },
+        },
+      });
+      if (user) {
+        const totalRewards = user.rewards.reduce((acc, r) => acc + Number(r.amount), 0);
+        return {
+          userId: user.id,
+          uid: user.uid,
+          virtualBalance: Number(user.wallet?.balance ?? 0),
+          totalRewards,
+          totalReferrals: user._count.referrals,
+          totalRounds: user._count.gameResults,
+          currency: 'ZAYRAN_CREDITS',
+        };
+      }
+    } catch {
+      // ignore offline
+    }
+    return {
+      userId,
+      virtualBalance: 10000.0,
+      totalRewards: 0,
+      totalReferrals: 0,
+      totalRounds: 0,
+      currency: 'ZAYRAN_CREDITS',
+    };
+  }
 }

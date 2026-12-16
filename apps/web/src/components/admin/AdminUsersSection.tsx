@@ -1,0 +1,815 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Search,
+  UserPlus,
+  Copy,
+  Check,
+  Edit3,
+  Wallet,
+  KeyRound,
+  Ban,
+  CheckCircle2,
+  PauseCircle,
+  X,
+  Users,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  AdminRole,
+  UserRole,
+  UserStatus,
+  ZayranStoreState,
+  ZayranUser,
+  isAdminRole,
+} from "@/lib/zayran-store";
+
+interface AdminUsersSectionProps {
+  store: ZayranStoreState;
+  onCreateUser: (payload: {
+    uid: string;
+    phone: string;
+    email: string;
+    password: string;
+    displayName: string;
+    role: UserRole;
+    vipTier: string;
+    country: string;
+    initialBalance: number;
+  }) => void;
+  onUpdateUser: (
+    userId: string,
+    patch: Partial<Pick<ZayranUser, "status" | "vipTier" | "role" | "displayName" | "twoFactorEnabled">>
+  ) => void;
+  onAdjustWallet: (userId: string, direction: "CREDIT" | "DEBIT", amount: number, reason: string) => void;
+  onResetPassword: (userId: string, newPassword: string) => void;
+}
+
+const VIP_TIERS = ["VIP0", "VIP1", "VIP2", "VIP3", "VIP4", "VIP5"];
+const ROLES: UserRole[] = ["PLAYER", "SUPER_ADMIN", "ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN"];
+
+function statusBadgeClass(status: UserStatus) {
+  if (status === "ACTIVE") return "bg-emerald-100 text-emerald-700";
+  if (status === "SUSPENDED") return "bg-amber-100 text-amber-800";
+  return "bg-rose-100 text-rose-700";
+}
+
+export function AdminUsersSection({
+  store,
+  onCreateUser,
+  onUpdateUser,
+  onAdjustWallet,
+  onResetPassword,
+}: AdminUsersSectionProps) {
+  const [subTab, setSubTab] = useState<"directory" | "credentials">("directory");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | UserStatus>("ALL");
+  const [roleFilter, setRoleFilter] = useState<"ALL" | "PLAYER" | "ADMIN_ONLY">("ALL");
+  const [vipFilter, setVipFilter] = useState<string>("ALL");
+
+  const [selectedUser, setSelectedUser] = useState<ZayranUser | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Wallet adjustment form state
+  const [adjDir, setAdjDir] = useState<"CREDIT" | "DEBIT">("CREDIT");
+  const [adjAmount, setAdjAmount] = useState("500");
+  const [adjReason, setAdjReason] = useState("Bonus / Demo Credit Adjustment");
+  const [newPassword, setNewPassword] = useState("");
+
+  // Create user state
+  const [newUid, setNewUid] = useState(`ZC${1011 + store.users.length}`);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPw, setNewPw] = useState("Zayran@2026");
+  const [newRole, setNewRole] = useState<UserRole>("PLAYER");
+  const [newVip, setNewVip] = useState("VIP1");
+  const [newCountry, setNewCountry] = useState("IN");
+  const [newBalance, setNewBalance] = useState("10000");
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return store.users.filter((u) => {
+      if (statusFilter !== "ALL" && u.status !== statusFilter) return false;
+      if (roleFilter === "PLAYER" && u.role !== "PLAYER") return false;
+      if (roleFilter === "ADMIN_ONLY" && !isAdminRole(u.role)) return false;
+      if (vipFilter !== "ALL" && u.vipTier !== vipFilter) return false;
+      if (!q) return true;
+      return (
+        u.uid.toLowerCase().includes(q) ||
+        u.displayName.toLowerCase().includes(q) ||
+        (u.phone || "").toLowerCase().includes(q) ||
+        (u.email || "").toLowerCase().includes(q)
+      );
+    });
+  }, [store.users, search, statusFilter, roleFilter, vipFilter]);
+
+  const activeUserRecord = selectedUser
+    ? store.users.find((u) => u.id === selectedUser.id) || selectedUser
+    : null;
+
+  const copyText = (text: string, tag: string) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedId(tag);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || (!newPhone.trim() && !newEmail.trim())) return;
+    onCreateUser({
+      uid: newUid.trim() || `ZC${1011 + store.users.length}`,
+      phone: newPhone.trim(),
+      email: newEmail.trim(),
+      password: newPw,
+      displayName: newName.trim(),
+      role: newRole,
+      vipTier: newVip,
+      country: newCountry,
+      initialBalance: Number(newBalance) || 10000,
+    });
+    setShowCreateModal(false);
+    setNewName("");
+    setNewPhone("");
+    setNewEmail("");
+  };
+
+  const dummyPlayers = store.users.filter((u) => u.role === "PLAYER" && u.uid.startsWith("ZC10"));
+  const adminAccounts = store.users.filter((u) => isAdminRole(u.role));
+
+  return (
+    <div className="space-y-4">
+      {/* Header + Subtabs */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setSubTab("directory")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 min-h-[40px] transition-colors ${
+              subTab === "directory"
+                ? "daman-gradient text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            <Users className="w-4 h-4" /> All Users ({store.users.length})
+          </button>
+          <button
+            onClick={() => setSubTab("credentials")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 min-h-[40px] transition-colors ${
+              subTab === "credentials"
+                ? "daman-gradient text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            <KeyRound className="w-4 h-4" /> 10 Dummy IDs &amp; Admin PWs
+          </button>
+        </div>
+
+        <button
+          onClick={() => {
+            setNewUid(`ZC${1011 + store.users.length}`);
+            setShowCreateModal(true);
+          }}
+          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px]"
+        >
+          <UserPlus className="w-4 h-4" /> Create User / Admin
+        </button>
+      </div>
+
+      {subTab === "credentials" ? (
+        <div className="space-y-4">
+          {/* Admin Credentials Card */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#f95959]" /> Admin Login Credentials
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Use any UID, Email, or Phone below to sign into the Admin Console
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {adminAccounts.map((adm) => (
+                <div
+                  key={adm.id}
+                  className="p-3.5 rounded-xl bg-slate-900 text-white space-y-2 border border-slate-800"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">{adm.displayName}</span>
+                    <span className="px-2 py-0.5 rounded bg-[#f95959] text-[10px] font-bold">
+                      {adm.role}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-300 space-y-1 font-mono">
+                    <div>UID: {adm.uid}</div>
+                    <div>Email: {adm.email}</div>
+                    <div>Phone: {adm.phone}</div>
+                    <div className="text-emerald-300">PW: {adm.password}</div>
+                  </div>
+                  <button
+                    onClick={() =>
+                      copyText(`${adm.email} / ${adm.password}`, `adm-${adm.id}`)
+                    }
+                    className="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold flex items-center justify-center gap-1"
+                  >
+                    {copiedId === `adm-${adm.id}` ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-300" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" /> Copy Email &amp; PW
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 10 Dummy Player Accounts */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                10 Dummy Player Credentials (Phone / Email / UID &amp; Password)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Works on <code className="text-[#f95959]">/login</code> with Phone, Email, or UID
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {dummyPlayers.map((u) => (
+                <div
+                  key={u.id}
+                  className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {u.displayName} ({u.uid})
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {u.vipTier} • ₹{u.balance.toLocaleString("en-IN")}
+                      </div>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeClass(u.status)}`}>
+                      {u.status}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] font-mono space-y-0.5 text-slate-700">
+                    <div>Phone: {u.phone}</div>
+                    <div>Email: {u.email}</div>
+                    <div className="font-bold text-emerald-700">PW: {u.password}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => copyText(`${u.phone} / ${u.password}`, `usr-${u.id}`)}
+                      className="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold flex items-center justify-center gap-1"
+                    >
+                      {copiedId === `usr-${u.id}` ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" /> Copy ID/PW
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => setSelectedUser(u)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-semibold"
+                    >
+                      Manage
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Filters Bar */}
+          <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+            <div className="lg:col-span-5 relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search UID, Name, Phone, Email..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#f95959]"
+              />
+            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "ALL" | UserStatus)}
+              className="lg:col-span-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
+            >
+              <option value="ALL">All Status</option>
+              <option value="ACTIVE">Active</option>
+              <option value="SUSPENDED">Suspended</option>
+              <option value="BANNED">Banned</option>
+            </select>
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as "ALL" | "PLAYER" | "ADMIN_ONLY")}
+              className="lg:col-span-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
+            >
+              <option value="ALL">All Roles</option>
+              <option value="PLAYER">Players Only</option>
+              <option value="ADMIN_ONLY">Admins Only</option>
+            </select>
+            <select
+              value={vipFilter}
+              onChange={(e) => setVipFilter(e.target.value)}
+              className="lg:col-span-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
+            >
+              <option value="ALL">All VIP</option>
+              {VIP_TIERS.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Mobile Stacked Cards (< md) */}
+          <div className="grid grid-cols-1 gap-3 md:hidden">
+            {filteredUsers.map((u) => (
+              <div
+                key={u.id}
+                className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-slate-900 truncate">
+                        {u.displayName}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">
+                        {u.uid}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">
+                      {u.phone || "-"} • {u.email || "-"}
+                    </div>
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${statusBadgeClass(u.status)}`}>
+                    {u.status}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2.5 text-xs">
+                  <div>
+                    <div className="text-[10px] text-slate-400">Balance</div>
+                    <div className="font-bold text-slate-900 tabular-nums">
+                      ₹{u.balance.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">VIP / Role</div>
+                    <div className="font-bold text-amber-600">
+                      {u.vipTier} • {u.role === "PLAYER" ? "User" : u.role.replace("_ADMIN", "")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">PW</div>
+                    <div className="font-mono font-bold text-emerald-700 truncate">{u.password}</div>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSelectedUser(u)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px]"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" /> Manage User &amp; Wallet
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Tablet & Desktop Data Table (>= md) */}
+          <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-4">User / UID</th>
+                    <th className="py-3 px-4">Phone / Email</th>
+                    <th className="py-3 px-4">Role &amp; VIP</th>
+                    <th className="py-3 px-4 text-right">Wallet (ZC)</th>
+                    <th className="py-3 px-4">Password</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredUsers.map((u) => (
+                    <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900">{u.displayName}</div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {u.uid} • {u.country}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-slate-800">{u.phone || "—"}</div>
+                        <div className="text-[11px] text-slate-400">{u.email || "—"}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              isAdminRole(u.role)
+                                ? "bg-indigo-100 text-indigo-700"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            {u.vipTier}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-extrabold text-slate-900 tabular-nums">
+                        ₹{u.balance.toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-emerald-700 font-semibold">
+                        {u.password}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${statusBadgeClass(
+                            u.status
+                          )}`}
+                        >
+                          {u.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          onClick={() => setSelectedUser(u)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold"
+                        >
+                          Inspect / Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredUsers.length === 0 && (
+              <div className="p-8 text-center text-xs text-slate-500">
+                No users match your search and filter criteria.
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* User Detail & Management Modal / Drawer */}
+      {activeUserRecord && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {activeUserRecord.displayName} ({activeUserRecord.uid})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {activeUserRecord.phone || "No phone"} • {activeUserRecord.email || "No email"}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedUser(null)}
+                className="p-2 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 text-xs">
+              {/* Quick Stats */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[11px] text-slate-400">Wallet Balance</div>
+                  <div className="text-base font-extrabold text-emerald-700 tabular-nums mt-0.5">
+                    ₹{activeUserRecord.balance.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[11px] text-slate-400">Total Wager</div>
+                  <div className="text-base font-extrabold text-slate-900 tabular-nums mt-0.5">
+                    ₹{activeUserRecord.totalWager.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[11px] text-slate-400">Referrals</div>
+                  <div className="text-base font-extrabold text-indigo-600 tabular-nums mt-0.5">
+                    {activeUserRecord.referralsCount}
+                  </div>
+                </div>
+              </div>
+
+              {/* Status Controls */}
+              <div className="space-y-2">
+                <label className="block font-bold text-slate-700">Account Status</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { status: "ACTIVE", icon: CheckCircle2, label: "Active", cls: "border-emerald-500 bg-emerald-50 text-emerald-700" },
+                      { status: "SUSPENDED", icon: PauseCircle, label: "Suspend", cls: "border-amber-500 bg-amber-50 text-amber-800" },
+                      { status: "BANNED", icon: Ban, label: "Ban", cls: "border-rose-500 bg-rose-50 text-rose-700" },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = activeUserRecord.status === item.status;
+                    return (
+                      <button
+                        key={item.status}
+                        onClick={() => onUpdateUser(activeUserRecord.id, { status: item.status })}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 min-h-[42px] ${
+                          active ? item.cls : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" /> {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* VIP & Role */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">VIP Tier</label>
+                  <select
+                    value={activeUserRecord.vipTier}
+                    onChange={(e) => onUpdateUser(activeUserRecord.id, { vipTier: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {VIP_TIERS.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">RBAC Role</label>
+                  <select
+                    value={activeUserRecord.role}
+                    onChange={(e) =>
+                      onUpdateUser(activeUserRecord.id, { role: e.target.value as AdminRole | "PLAYER" })
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Wallet Adjustment */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                  <Wallet className="w-4 h-4 text-[#f95959]" /> Manual Wallet Credit / Debit
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAdjDir("CREDIT")}
+                    className={`py-2 rounded-xl font-bold ${
+                      adjDir === "CREDIT"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-white border border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    + Credit ZC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdjDir("DEBIT")}
+                    className={`py-2 rounded-xl font-bold ${
+                      adjDir === "DEBIT"
+                        ? "bg-rose-600 text-white"
+                        : "bg-white border border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    - Debit ZC
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    value={adjAmount}
+                    onChange={(e) => setAdjAmount(e.target.value)}
+                    placeholder="Amount"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={adjReason}
+                    onChange={(e) => setAdjReason(e.target.value)}
+                    placeholder="Audit reason"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const amt = Number(adjAmount);
+                    if (amt > 0) {
+                      onAdjustWallet(activeUserRecord.id, adjDir, amt, adjReason);
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold min-h-[40px]"
+                >
+                  Apply {adjDir} of ₹{Number(adjAmount || 0).toLocaleString("en-IN")}
+                </button>
+              </div>
+
+              {/* Password Reset */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4 text-amber-600" /> Password Reset
+                  </span>
+                  <span className="font-mono text-[11px] text-slate-500">
+                    Current: {activeUserRecord.password}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password (min 6 chars)"
+                    className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (newPassword.trim().length >= 6) {
+                        onResetPassword(activeUserRecord.id, newPassword.trim());
+                        setNewPassword("");
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl daman-gradient text-white font-bold shrink-0"
+                  >
+                    Update PW
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create User Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Create New User / Admin</h3>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="p-2 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">UID</label>
+                  <input
+                    type="text"
+                    required
+                    value={newUid}
+                    onChange={(e) => setNewUid(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Display Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="e.g. Zayed Khan"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    value={newPhone}
+                    onChange={(e) => setNewPhone(e.target.value)}
+                    placeholder="9000000011"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    placeholder="user11@zayran.demo"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Password</label>
+                  <input
+                    type="text"
+                    required
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Initial Balance (ZC)</label>
+                  <input
+                    type="number"
+                    required
+                    value={newBalance}
+                    onChange={(e) => setNewBalance(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Role</label>
+                  <select
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value as UserRole)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">VIP Tier</label>
+                  <select
+                    value={newVip}
+                    onChange={(e) => setNewVip(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    {VIP_TIERS.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Country</label>
+                  <input
+                    type="text"
+                    value={newCountry}
+                    onChange={(e) => setNewCountry(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl daman-gradient text-white font-bold text-sm"
+              >
+                Create Account
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

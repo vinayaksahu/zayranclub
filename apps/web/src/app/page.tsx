@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { loadZayranStore } from "@/lib/zayran-store";
 import {
   Volume2,
   Dices,
@@ -27,7 +28,7 @@ const subCategories = [
   { name: "Casino", href: "/games/andar-bahar", gradient: "from-[#ff758c] to-[#ff7eb3]", icon: Spade },
   { name: "Slots", href: "/lobby", gradient: "from-[#a18cd1] to-[#fbc2eb]", icon: Trophy },
   { name: "Sports", href: "/lobby", gradient: "from-[#f6d365] to-[#fda085]", icon: Flame },
-  { name: "Rummy", href: "/games/andar-bahar", gradient: "from-[#667eea] to-[#764ba2]", icon: Spade },
+  { name: "Rummy", href: "/games/rummy", gradient: "from-[#667eea] to-[#764ba2]", icon: Spade },
   { name: "Mines", href: "/games/mines", gradient: "from-[#ff9a9e] to-[#fecfef]", icon: Bomb },
   { name: "Original", href: "/games/crash", gradient: "from-[#43e97b] to-[#38f9d7]", icon: Rocket },
 ];
@@ -51,17 +52,26 @@ const winners = [
 export default function HomePage() {
   const [showPopup, setShowPopup] = useState(false);
   const [noRemind, setNoRemind] = useState(false);
+  const [announcement, setAnnouncement] = useState("Attention! ZayranClub is in Virtual-Credit Demo Mode.");
   const [popupCfg, setPopupCfg] = useState({
     enabled: true,
     title: "Extra First Deposit Bonus",
     subtitle: "Welcome to ZayranClub Demo! Claim bonus tiers on your virtual wallet.",
     ctaText: "Deposit",
+    tiers: [
+      { deposit: 200, bonus: 20 },
+      { deposit: 500, bonus: 50 },
+      { deposit: 1000, bonus: 100 },
+      { deposit: 5000, bonus: 500 },
+    ],
   });
 
   useEffect(() => {
     try {
+      const store = loadZayranStore();
+      setAnnouncement(store.platform.marqueeAnnouncement);
       const saved = localStorage.getItem("zayran_popup_settings");
-      const cfg = saved ? JSON.parse(saved) : popupCfg;
+      const cfg = saved ? { ...store.popup, ...JSON.parse(saved) } : store.popup;
       setPopupCfg(cfg);
       const hiddenToday = localStorage.getItem("zayran_popup_hidden_today") === "1";
       if (cfg.enabled && !hiddenToday) {
@@ -96,19 +106,14 @@ export default function HomePage() {
               <div className="text-[11px] opacity-90 mt-0.5">{popupCfg.subtitle}</div>
             </div>
             <div className="p-3.5 space-y-2 max-h-64 overflow-y-auto">
-              {[
-                { dep: "₹200", bonus: "+ ₹20.00" },
-                { dep: "₹500", bonus: "+ ₹50.00" },
-                { dep: "₹1,000", bonus: "+ ₹100.00" },
-                { dep: "₹5,000", bonus: "+ ₹500.00" },
-              ].map((t, i) => (
+              {(popupCfg.tiers || []).map((t, i) => (
                 <div
                   key={i}
                   className="flex items-center justify-between p-2.5 rounded-xl bg-[#f7f8ff] border border-slate-100 text-xs"
                 >
                   <div>
-                    <div className="font-bold text-[#1e2637]">First deposit {t.dep}</div>
-                    <div className="text-[11px] text-[#f95959] font-semibold">Bonus {t.bonus}</div>
+                    <div className="font-bold text-[#1e2637]">First deposit ₹{t.deposit.toLocaleString("en-IN")}</div>
+                    <div className="text-[11px] text-[#f95959] font-semibold">Bonus + ₹{t.bonus.toFixed(2)}</div>
                   </div>
                   <Link
                     href="/wallet"
@@ -169,9 +174,7 @@ export default function HomePage() {
       <div className="bg-white rounded-full px-3 py-2 flex items-center justify-between gap-2 text-xs shadow-sm">
         <div className="flex items-center gap-2 min-w-0">
           <Volume2 className="w-4 h-4 text-[#f95959] shrink-0" />
-          <span className="truncate text-slate-600">
-            Attention! ZayranClub is in Virtual-Credit Demo Mode.
-          </span>
+          <span className="truncate text-slate-600">{announcement}</span>
         </div>
         <Link
           href="/notifications"

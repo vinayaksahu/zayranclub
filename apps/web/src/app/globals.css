@@ -8,10 +8,19 @@
   --coral-end: #ff9a8e;
 }
 
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 body {
   background-color: var(--bg-outer);
   color: #1e2637;
   font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .daman-gradient {

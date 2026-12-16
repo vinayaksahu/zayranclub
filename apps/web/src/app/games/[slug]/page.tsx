@@ -3,7 +3,13 @@
 import React, { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { RefreshCw, Volume2, Clock, Rocket, Spade, Bomb } from "lucide-react";
+import { RefreshCw, Volume2, Clock, Rocket, Spade, Bomb, Trophy, AlertTriangle } from "lucide-react";
+import {
+  getSessionUser,
+  loadZayranStore,
+  saveZayranStore,
+  GameType,
+} from "@/lib/zayran-store";
 
 const winGoModes = ["30sec", "1Min", "3Min", "5Min"] as const;
 const multOptions = [1, 5, 10, 20, 50, 100] as const;
@@ -25,6 +31,10 @@ export default function GameArenaPage() {
   const slug = params?.slug || "big-small";
 
   const [balance, setBalance] = useState(10000);
+  const [gamePaused, setGamePaused] = useState(false);
+  const [announcement, setAnnouncement] = useState(
+    "Welcome to ZayranClub WinGo Demo! Virtual credits only."
+  );
   const [mode, setMode] = useState<(typeof winGoModes)[number]>("30sec");
   const [mult, setMult] = useState<number>(1);
   const [secondsLeft, setSecondsLeft] = useState(30);
@@ -42,7 +52,7 @@ export default function GameArenaPage() {
   ]);
   const [myBets, setMyBets] = useState<{ period: string; select: string; amount: number; status: string }[]>([]);
 
-  // Crash, Andar Bahar, Mines states
+  // Crash, Andar Bahar, Mines, Rummy states
   const [multiplier, setMultiplier] = useState(1.0);
   const [crashRunning, setCrashRunning] = useState(false);
   const [crashedAt, setCrashedAt] = useState<number | null>(null);
@@ -50,6 +60,79 @@ export default function GameArenaPage() {
   const [abResult, setAbResult] = useState("");
   const [revealed, setRevealed] = useState<number[]>([]);
   const [minesHit, setMinesHit] = useState(false);
+  const [rummyMode, setRummyMode] = useState<"POINTS" | "POOL" | "DEALS">("POINTS");
+  const [rummyResult, setRummyResult] = useState<{
+    jokerRank: string;
+    cards: string[];
+    playerScore: number;
+    dealerScore: number;
+    isWin: boolean;
+    payout: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const syncStore = () => {
+      const store = loadZayranStore();
+      const user = getSessionUser();
+      if (user) {
+        setBalance(user.balance);
+      }
+      setAnnouncement(store.platform.marqueeAnnouncement);
+      const matchedGame = store.games.find((g) => g.slug === slug);
+      setGamePaused(Boolean(matchedGame && !matchedGame.isActive));
+    };
+    syncStore();
+    window.addEventListener("zayran-store-change", syncStore);
+    window.addEventListener("zayran-auth-change", syncStore);
+    return () => {
+      window.removeEventListener("zayran-store-change", syncStore);
+      window.removeEventListener("zayran-auth-change", syncStore);
+    };
+  }, [slug]);
+
+  const applyWalletDelta = (
+    delta: number,
+    wager: number,
+    payout: number,
+    choice: string,
+    gameType: GameType,
+    gameName: string
+  ) => {
+    setBalance((b) => {
+      const nextBal = Number((b + delta).toFixed(2));
+      const user = getSessionUser();
+      if (user) {
+        const store = loadZayranStore();
+        saveZayranStore({
+          ...store,
+          users: store.users.map((u) =>
+            u.id === user.id
+              ? { ...u, balance: nextBal, totalWager: u.totalWager + wager }
+              : u
+          ),
+          gameHistory: [
+            {
+              id: `gh-${Date.now()}`,
+              roundNumber: String(Date.now()).slice(-11),
+              gameType,
+              gameName,
+              uid: user.uid,
+              displayName: user.displayName,
+              wager,
+              payout,
+              multiplier: wager > 0 ? Number((payout / wager).toFixed(2)) : 0,
+              choice,
+              isWin: payout > 0,
+              outcomeHash: Math.random().toString(16).slice(2, 18),
+              createdAt: new Date().toISOString(),
+            },
+            ...store.gameHistory.slice(0, 49),
+          ],
+        });
+      }
+      return nextBal;
+    });
+  };
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -106,7 +189,14 @@ export default function GameArenaPage() {
       betModal.label === size || betModal.label === String(num) || color.includes(betModal.label);
     const payout = isWin ? Number((total * 1.96).toFixed(2)) : 0;
 
-    setBalance((b) => Number((b - total + payout).toFixed(2)));
+    applyWalletDelta(
+      payout - total,
+      total,
+      payout,
+      betModal.label,
+      "BIG_SMALL",
+      "Royal Big Small (Win Go)"
+    );
     const nextPeriod = String(BigInt(bsHistory[0].period) + 1n);
     setBsHistory((h) => [{ period: nextPeriod, num, size, color }, ...h.slice(0, 9)]);
     setMyBets((m) => [
@@ -150,9 +240,7 @@ export default function GameArenaPage() {
         <div className="bg-white rounded-full px-3 py-1.5 flex items-center justify-between text-xs shadow-sm">
           <div className="flex items-center gap-2 min-w-0">
             <Volume2 className="w-4 h-4 text-[#f95959] shrink-0" />
-            <span className="truncate text-slate-600">
-              Welcome to ZayranClub WinGo Demo! Virtual credits only.
-            </span>
+            <span className="truncate text-slate-600">{announcement}</span>
           </div>
           <Link
             href="/notifications"
@@ -161,6 +249,16 @@ export default function GameArenaPage() {
             Detail
           </Link>
         </div>
+
+        {gamePaused && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center space-y-1.5">
+            <AlertTriangle className="w-6 h-6 text-amber-600 mx-auto" />
+            <div className="text-sm font-bold text-amber-900">Game Paused by Admin</div>
+            <div className="text-xs text-amber-700">
+              This room is currently disabled in Admin Games Management.
+            </div>
+          </div>
+        )}
 
         {slug === "big-small" && (
           <>
@@ -474,7 +572,7 @@ export default function GameArenaPage() {
                       if (minesHit || isSafe) return;
                       if (Math.random() < 0.12) {
                         setMinesHit(true);
-                        setBalance((b) => b - 100);
+                        applyWalletDelta(-100, 100, 0, "5 Mines", "MINES", "Vault Mines");
                       } else {
                         setRevealed((r) => [...r, i]);
                       }
@@ -492,6 +590,101 @@ export default function GameArenaPage() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {slug === "rummy" && (
+          <div className="bg-white rounded-2xl p-5 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-extrabold text-sm text-[#1e2637]">
+                <Trophy className="w-5 h-5 text-[#f95959]" /> Royal Rummy
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                13-Card Table
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 bg-[#f7f8ff] p-1 rounded-xl">
+              {(["POINTS", "POOL", "DEALS"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setRummyMode(m)}
+                  className={`py-2 rounded-lg text-xs font-bold ${
+                    rummyMode === m ? "daman-gradient text-white shadow" : "text-slate-500"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={() => {
+                const wager = 100;
+                if (balance < wager) return;
+                const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+                const suits = ["♠", "♥", "♦", "♣"];
+                const cards = Array.from({ length: 13 }, () => {
+                  const r = ranks[Math.floor(Math.random() * ranks.length)];
+                  const s = suits[Math.floor(Math.random() * suits.length)];
+                  return `${r}${s}`;
+                });
+                const playerScore = 5 + Math.floor(Math.random() * 45);
+                const dealerScore = 5 + Math.floor(Math.random() * 45);
+                const isWin = playerScore <= dealerScore;
+                const payout = isWin ? 195 : 0;
+                applyWalletDelta(
+                  payout - wager,
+                  wager,
+                  payout,
+                  `${rummyMode} Table`,
+                  "RUMMY",
+                  "Royal Rummy"
+                );
+                setRummyResult({
+                  jokerRank: ranks[Math.floor(Math.random() * ranks.length)],
+                  cards,
+                  playerScore,
+                  dealerScore,
+                  isWin,
+                  payout,
+                });
+              }}
+              className="w-full py-3 rounded-full daman-gradient text-white font-bold text-sm shadow"
+            >
+              Deal {rummyMode} Round (₹100 Stake)
+            </button>
+
+            {rummyResult && (
+              <div className="p-3.5 rounded-2xl bg-[#f7f8ff] border border-slate-200 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-600">
+                    Wild Joker: <span className="text-[#f95959]">{rummyResult.jokerRank}</span>
+                  </span>
+                  <span
+                    className={`font-extrabold ${
+                      rummyResult.isWin ? "text-[#18b660]" : "text-[#fb5b5b]"
+                    }`}
+                  >
+                    {rummyResult.isWin ? `WON +₹${rummyResult.payout}` : "DEALER WON"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {rummyResult.cards.map((c, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-bold text-[#1e2637]"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                </div>
+                <div className="text-[11px] text-slate-500 flex justify-between">
+                  <span>Your Deadwood: {rummyResult.playerScore} pts</span>
+                  <span>Dealer: {rummyResult.dealerScore} pts</span>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

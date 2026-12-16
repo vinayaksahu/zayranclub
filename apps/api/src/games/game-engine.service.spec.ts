@@ -50,4 +50,12 @@ describe('GameEngineService', () => {
     expect(m1).toBeGreaterThan(1);
     expect(m2).toBeGreaterThan(m1);
   });
+
+  it('Rummy deals 13-card hands and resolves winner', () => {
+    const res = service.playRummy(100, 'POINTS');
+    expect(res.playerHand).toHaveLength(13);
+    expect(res.dealerHand).toHaveLength(13);
+    expect(['PLAYER', 'DEALER']).toContain(res.winner);
+    expect(res.outcomeHash).toHaveLength(64);
+  });
 });

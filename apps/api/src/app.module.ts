@@ -11,6 +11,8 @@ import { WalletController } from './wallet/wallet.controller';
 import { AuthService } from './auth/auth.service';
 import { AuthController } from './auth/auth.controller';
 import { AdminController } from './admin/admin.controller';
+import { AdminService } from './admin/admin.service';
+import { AdminGuard } from './admin/admin.guard';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { AdminController } from './admin/admin.controller';
     CrashGateway,
     WalletService,
     AuthService,
+    AdminService,
+    AdminGuard,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

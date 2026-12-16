@@ -37,13 +37,6 @@ export class WalletController {
 
   @Get('demo-summary')
   getDemoSummary(@Query('userId') userId: string) {
-    return {
-      userId: userId || 'demo-player',
-      virtualBalance: 10000.0,
-      totalRewards: 1250.0,
-      totalReferrals: 14,
-      totalRounds: 86,
-      currency: 'ZAYRAN_CREDITS',
-    };
+    return this.walletService.getUserSummary(userId);
   }
 }
