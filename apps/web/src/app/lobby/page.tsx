@@ -24,8 +24,8 @@ export default function LobbyPage() {
   }, []);
 
   return (
-    <div className="space-y-3.5">
-      <div className="daman-header-gradient -mx-3 -mt-3 px-4 py-5 text-white rounded-b-3xl">
+    <div className="bg-[#1f1f1f] min-h-screen space-y-3.5 pb-8">
+      <div className="zanthium-orange-gradient px-4 py-5 text-white rounded-b-3xl">
         <div className="flex items-center gap-2 text-lg font-extrabold">
           <Gamepad2 className="w-5 h-5" /> Gaming Lobby
         </div>
@@ -34,7 +34,7 @@ export default function LobbyPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5">
+      <div className="px-3 grid grid-cols-1 gap-2.5">
         {games.map((g) => {
           const Icon = iconFor(g.type);
           return (
@@ -44,19 +44,19 @@ export default function LobbyPage() {
               onClick={(e) => {
                 if (!g.isActive) e.preventDefault();
               }}
-              className={`bg-white rounded-2xl p-4 shadow-sm border flex items-center justify-between gap-3 transition ${
+              className={`bg-[#2e2e2e] rounded-2xl p-4 shadow-sm border flex items-center justify-between gap-3 transition ${
                 g.isActive
-                  ? "border-slate-100 hover:border-[#f95959]/40"
-                  : "border-slate-200 opacity-65 cursor-not-allowed"
+                  ? "border-white/10 hover:border-[#ff9801]/60"
+                  : "border-white/5 opacity-55 cursor-not-allowed"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-2xl daman-gradient text-white flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl zanthium-orange-gradient text-white flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#1e2637] truncate">{g.name}</div>
-                  <div className="text-[11px] text-slate-500 truncate">{g.description}</div>
+                  <div className="text-sm font-extrabold text-white truncate">{g.name}</div>
+                  <div className="text-[11px] text-slate-300 truncate">{g.description}</div>
                   <div className="text-[10px] text-slate-400 mt-0.5">
                     RTP {g.rtp}% • Bet ₹{g.minWager}–₹{g.maxWager.toLocaleString("en-IN")}
                   </div>
@@ -65,8 +65,8 @@ export default function LobbyPage() {
               <span
                 className={`px-3 py-1 rounded-full text-[10px] font-bold shrink-0 ${
                   g.isActive
-                    ? "daman-gradient text-white"
-                    : "bg-slate-200 text-slate-600"
+                    ? "zanthium-orange-gradient text-white"
+                    : "bg-[#3A3A3A] text-slate-400"
                 }`}
               >
                 {g.isActive ? "Play" : "Paused"}

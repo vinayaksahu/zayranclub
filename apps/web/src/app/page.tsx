@@ -2,57 +2,75 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { Volume2, X, Sparkles } from "lucide-react";
+import { GameCircleThumb } from "@/components/DashboardIcons";
 import { loadZayranStore } from "@/lib/zayran-store";
-import {
-  Volume2,
-  Dices,
-  Rocket,
-  Spade,
-  Bomb,
-  Trophy,
-  Flame,
-  Crown,
-  Sparkles,
-  Headphones,
-  BookOpen,
-  Info,
-} from "lucide-react";
 
-const topCategories = [
-  { name: "Popular", href: "/lobby", gradient: "from-[#4facfe] to-[#00f2fe]", icon: Crown },
-  { name: "Lottery", href: "/games/big-small", gradient: "from-[#c471f5] to-[#fa71cd]", icon: Dices },
+const HERO_SLIDES = [
+  {
+    badge: "WIN GO OFFICIAL ARENA",
+    title: "30 Sec • 1 Min • 3 Min • 5 Min",
+    sub: "Predict color, numbers 0–9, or Big/Small with instant settlement.",
+    cta: "Play Win Go",
+    href: "/games/big-small",
+    grad: "from-[#ff9801] via-[#f97316] to-[#dc2626]",
+  },
+  {
+    badge: "FIRST DEPOSIT REWARDS",
+    title: "Up to 10% Extra Bonus Credits",
+    sub: "Claim sandbox deposit tiers, daily check-in, and Invite Wheel spins.",
+    cta: "View Activity",
+    href: "/rewards",
+    grad: "from-[#f59e0b] via-[#d97706] to-[#92400e]",
+  },
+  {
+    badge: "VIP & AGENT PROMOTION",
+    title: "Earn Multi-Level Rebates",
+    sub: "Share your invitation code and track your Direct & Team subordinates.",
+    cta: "Invite Friends",
+    href: "/referrals",
+    grad: "from-[#2563eb] via-[#4f46e5] to-[#7c3aed]",
+  },
 ];
 
-const subCategories = [
-  { name: "Casino", href: "/games/andar-bahar", gradient: "from-[#ff758c] to-[#ff7eb3]", icon: Spade },
-  { name: "Slots", href: "/lobby", gradient: "from-[#a18cd1] to-[#fbc2eb]", icon: Trophy },
-  { name: "Sports", href: "/lobby", gradient: "from-[#f6d365] to-[#fda085]", icon: Flame },
-  { name: "Rummy", href: "/games/rummy", gradient: "from-[#667eea] to-[#764ba2]", icon: Spade },
-  { name: "Mines", href: "/games/mines", gradient: "from-[#ff9a9e] to-[#fecfef]", icon: Bomb },
-  { name: "Original", href: "/games/crash", gradient: "from-[#43e97b] to-[#38f9d7]", icon: Rocket },
+const HOME_GRID_TILES = [
+  { name: "Lottery", href: "/games/big-small" },
+  { name: "WinGo 1Min", href: "/games/big-small?mode=1" },
+  { name: "K3", href: "/games/big-small?mode=3" },
+  { name: "Dragon Tiger", href: "/games/andar-bahar" },
+  { name: "7up Down", href: "/games/big-small?mode=5" },
+  { name: "5D Lotre", href: "/games/big-small" },
+  { name: "Aviator", href: "/games/crash" },
+  { name: "Vault Mines", href: "/games/mines" },
+  { name: "Crypto trade", href: "/games/crash" },
+  { name: "Royal Rummy", href: "/games/rummy" },
+  { name: "Car Roulette", href: "/lobby" },
+  { name: "Andar Bahar", href: "/games/andar-bahar" },
 ];
 
-const platformRecs = [
-  { slug: "big-small", name: "Win Go 30s", rtp: "97.6%", color: "from-emerald-500 to-teal-600" },
-  { slug: "crash", name: "Royal Ascent", rtp: "97.0%", color: "from-rose-500 to-orange-500" },
-  { slug: "mines", name: "Vault Mines", rtp: "97.0%", color: "from-indigo-500 to-purple-600" },
-  { slug: "andar-bahar", name: "Andar Bahar", rtp: "96.5%", color: "from-amber-500 to-red-500" },
-  { slug: "big-small", name: "K3 Lotre", rtp: "97.2%", color: "from-sky-500 to-blue-600" },
-  { slug: "big-small", name: "5D Lotre", rtp: "97.1%", color: "from-fuchsia-500 to-pink-600" },
+const POPULAR_GAMES = [
+  { name: "Win Go 30s", slug: "big-small", odds: 97.6, grad: "from-[#f59e0b] to-[#b45309]" },
+  { name: "Aviator Crash", slug: "crash", odds: 97.0, grad: "from-[#ef4444] to-[#991b1b]" },
+  { name: "Vault Mines", slug: "mines", odds: 96.8, grad: "from-[#6366f1] to-[#3730a3]" },
+  { name: "Andar Bahar", slug: "andar-bahar", odds: 96.5, grad: "from-[#ec4899] to-[#9d174d]" },
+  { name: "Royal Rummy", slug: "rummy", odds: 96.0, grad: "from-[#10b981] to-[#065f46]" },
+  { name: "K3 Lotre", slug: "big-small?mode=3", odds: 97.2, grad: "from-[#0ea5e9] to-[#1e40af]" },
 ];
 
-const winners = [
-  { user: "Mem***842", game: "Win Go", amount: "₹2,450.00" },
-  { user: "Mem***119", game: "Royal Ascent", amount: "₹1,980.00" },
-  { user: "Mem***503", game: "Vault Mines", amount: "₹1,620.00" },
-  { user: "Mem***774", game: "Andar Bahar", amount: "₹960.00" },
+const WINNERS = [
+  { user: "Mem***CRL", avatarBg: "from-rose-400 to-orange-400", game: "Win Go", amount: "₹1,136.00" },
+  { user: "Mem***BRV", avatarBg: "from-sky-400 to-indigo-500", game: "Aviator", amount: "₹2,290.00" },
+  { user: "Mem***YHZ", avatarBg: "from-emerald-400 to-teal-600", game: "Vault Mines", amount: "₹818.82" },
+  { user: "Mem***DCP", avatarBg: "from-amber-400 to-rose-500", game: "Andar Bahar", amount: "₹533.00" },
 ];
 
 export default function HomePage() {
+  const [slideIdx, setSlideIdx] = useState(0);
   const [showPopup, setShowPopup] = useState(false);
   const [noRemind, setNoRemind] = useState(false);
-  const [announcement, setAnnouncement] = useState("Attention! ZayranClub is in Virtual-Credit Demo Mode.");
+  const [announcement, setAnnouncement] = useState(
+    "Attention! ZayranClub is in Virtual-Credit Demo Mode."
+  );
   const [popupCfg, setPopupCfg] = useState({
     enabled: true,
     title: "Extra First Deposit Bonus",
@@ -82,6 +100,11 @@ export default function HomePage() {
     }
   }, []);
 
+  useEffect(() => {
+    const t = setInterval(() => setSlideIdx((s) => (s + 1) % HERO_SLIDES.length), 4200);
+    return () => clearInterval(t);
+  }, []);
+
   const closePopup = () => {
     if (noRemind) {
       localStorage.setItem("zayran_popup_hidden_today", "1");
@@ -89,14 +112,17 @@ export default function HomePage() {
     setShowPopup(false);
   };
 
+  const slide = HERO_SLIDES[slideIdx];
+
   return (
-    <div className="space-y-4">
-      {/* Login / Dashboard Entry Popup (Admin Configurable) */}
+    <div className="bg-[#1f1f1f] min-h-screen px-3 py-3 space-y-4 text-white relative">
+      {/* Entry Promo Popup */}
       {showPopup && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-[360px] bg-white rounded-3xl overflow-hidden shadow-2xl">
-            <div className="daman-gradient p-4 text-white text-center relative">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-[350px] bg-[#292929] rounded-2xl overflow-hidden shadow-2xl border border-white/10">
+            <div className="zanthium-orange-gradient p-4 text-white text-center relative">
               <button
+                type="button"
                 onClick={closePopup}
                 className="absolute right-3 top-3 p-1 rounded-full bg-white/20 text-white"
               >
@@ -109,36 +135,40 @@ export default function HomePage() {
               {(popupCfg.tiers || []).map((t, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-[#f7f8ff] border border-slate-100 text-xs"
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-[#3A3A3A] text-xs"
                 >
                   <div>
-                    <div className="font-bold text-[#1e2637]">First deposit ₹{t.deposit.toLocaleString("en-IN")}</div>
-                    <div className="text-[11px] text-[#f95959] font-semibold">Bonus + ₹{t.bonus.toFixed(2)}</div>
+                    <div className="font-bold text-white">
+                      First deposit ₹{t.deposit.toLocaleString("en-IN")}
+                    </div>
+                    <div className="text-[11px] text-[#ff9801] font-semibold">
+                      Bonus + ₹{t.bonus.toFixed(2)}
+                    </div>
                   </div>
                   <Link
-                    href="/wallet"
+                    href="/wallet?tab=deposit"
                     onClick={closePopup}
-                    className="px-3 py-1 rounded-full daman-gradient text-white font-bold text-[11px]"
+                    className="px-3 py-1 rounded-full zanthium-orange-gradient text-white font-bold text-[11px]"
                   >
                     {popupCfg.ctaText}
                   </Link>
                 </div>
               ))}
             </div>
-            <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs">
-              <label className="flex items-center gap-1.5 text-slate-500">
+            <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between text-xs">
+              <label className="flex items-center gap-1.5 text-slate-300">
                 <input
                   type="checkbox"
                   checked={noRemind}
                   onChange={(e) => setNoRemind(e.target.checked)}
-                  className="accent-[#f95959]"
+                  className="accent-[#ff9801]"
                 />
                 No more reminders today
               </label>
               <Link
                 href="/rewards"
                 onClick={closePopup}
-                className="px-4 py-1.5 rounded-full daman-gradient text-white font-bold text-xs"
+                className="px-4 py-1.5 rounded-full zanthium-orange-gradient text-white font-bold text-xs"
               >
                 Activity
               </Link>
@@ -146,202 +176,149 @@ export default function HomePage() {
           </div>
         </div>
       )}
-      {/* 1. Promo Banner Carousel */}
-      <div className="rounded-2xl p-4 daman-gradient text-white shadow-md relative overflow-hidden">
+
+      {/* 1. Hero Banner Carousel (matching home.php swiper) */}
+      <div
+        className={`rounded-2xl p-4 bg-gradient-to-br ${slide.grad} text-white shadow-lg relative overflow-hidden`}
+      >
         <div className="text-[10px] font-bold uppercase tracking-widest opacity-90">
-          WELCOME BONUS • DEMO EDITION
+          {slide.badge}
         </div>
-        <h1 className="text-xl font-extrabold mt-0.5">Best Games • Big Rewards</h1>
-        <p className="text-xs opacity-90 mt-1">
-          Play WinGo 30sec, Royal Ascent Crash, Andar Bahar &amp; Vault Mines.
-        </p>
-        <div className="mt-3 flex items-center justify-between">
+        <h1 className="text-lg font-extrabold mt-1">{slide.title}</h1>
+        <p className="text-xs opacity-90 mt-1 leading-relaxed">{slide.sub}</p>
+        <div className="mt-3.5 flex items-center justify-between">
           <Link
-            href="/games/big-small"
-            className="px-4 py-1.5 rounded-full bg-white text-[#f95959] text-xs font-bold shadow"
+            href={slide.href}
+            className="px-4 py-1.5 rounded-full bg-white text-[#e67401] text-xs font-extrabold shadow"
           >
-            Play Now
+            {slide.cta}
           </Link>
-          <div className="flex gap-1">
-            <span className="w-4 h-1.5 rounded-full bg-white" />
-            <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
-            <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
+          <div className="flex gap-1.5">
+            {HERO_SLIDES.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setSlideIdx(idx)}
+                className={`h-1.5 rounded-full transition-all ${
+                  slideIdx === idx ? "w-5 bg-white" : "w-1.5 bg-white/50"
+                }`}
+                aria-label={`Slide ${idx + 1}`}
+              />
+            ))}
           </div>
         </div>
       </div>
 
-      {/* 2. Announcement Bar */}
-      <div className="bg-white rounded-full px-3 py-2 flex items-center justify-between gap-2 text-xs shadow-sm">
+      {/* 2. Cream Notice Pill Bar (#fff7e6 matching home.php) */}
+      <div className="bg-[#fff7e6] rounded-full px-3.5 py-2 flex items-center justify-between gap-2 text-xs shadow-sm">
         <div className="flex items-center gap-2 min-w-0">
-          <Volume2 className="w-4 h-4 text-[#f95959] shrink-0" />
-          <span className="truncate text-slate-600">{announcement}</span>
+          <Volume2 className="w-4 h-4 text-[#e67401] shrink-0" />
+          <span className="truncate text-[#e67401] font-medium">{announcement}</span>
         </div>
         <Link
-          href="/notifications"
-          className="px-3 py-1 rounded-full daman-gradient text-white font-bold text-[10px] shrink-0"
+          href="/rewards"
+          className="px-3 py-0.5 rounded-full zanthium-orange-gradient text-white font-bold text-[10px] shrink-0"
         >
           Detail
         </Link>
       </div>
 
-      {/* 3. 8-Tile Category Grid */}
-      <div className="grid grid-cols-2 gap-2.5">
-        {topCategories.map((c) => {
-          const Icon = c.icon;
-          return (
-            <Link
-              key={c.name}
-              href={c.href}
-              className={`p-3.5 rounded-2xl bg-gradient-to-br ${c.gradient} text-white shadow-sm flex items-center justify-between`}
-            >
-              <Icon className="w-8 h-8 opacity-95" />
-              <span className="font-bold text-sm">{c.name}</span>
-            </Link>
-          );
-        })}
+      {/* 3. 4-Column Circular Game Icon Grid (12 Tiles matching home.php) */}
+      <div className="grid grid-cols-4 gap-x-2 gap-y-4 pt-1">
+        {HOME_GRID_TILES.map((tile, idx) => (
+          <Link
+            key={tile.name}
+            href={tile.href}
+            className="flex flex-col items-center gap-1.5 text-center active:scale-95 transition"
+          >
+            <GameCircleThumb index={idx} />
+            <span className="text-[11px] font-medium text-white/95 leading-tight truncate w-full">
+              {tile.name}
+            </span>
+          </Link>
+        ))}
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5">
-        {subCategories.map((c) => {
-          const Icon = c.icon;
-          return (
-            <Link
-              key={c.name}
-              href={c.href}
-              className={`p-3 rounded-2xl bg-gradient-to-br ${c.gradient} text-white shadow-sm flex flex-col justify-between h-20`}
-            >
-              <Icon className="w-6 h-6 opacity-95" />
-              <span className="font-bold text-xs self-end">{c.name}</span>
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* 4. Platform Recommendations (All 6) */}
-      <div className="space-y-2">
+      {/* 4. Popular 3-Column Section with Odds Progress Bars */}
+      <div className="space-y-2.5 pt-1">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-sm font-bold text-[#1e2637]">
-            <Flame className="w-4 h-4 text-[#f95959]" /> Platform recommendation
+          <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <span className="w-1 h-4 rounded-full bg-[#ff9801]" />
+            <span>Popular</span>
           </div>
           <Link
             href="/lobby"
-            className="text-[11px] px-2.5 py-0.5 rounded-md border border-slate-200 bg-white text-slate-500"
+            className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#2e2e2e] text-slate-300 border border-white/10"
           >
             All 6 &gt;
           </Link>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          {platformRecs.map((g, idx) => (
-            <Link
-              key={idx}
-              href={`/games/${g.slug}`}
-              className={`rounded-2xl p-2.5 bg-gradient-to-br ${g.color} text-white shadow-sm flex flex-col justify-between h-24`}
-            >
-              <span className="self-end text-[9px] bg-black/25 px-1.5 py-0.5 rounded-full font-semibold">
-                RTP {g.rtp}
-              </span>
-              <span className="text-xs font-extrabold leading-tight">{g.name}</span>
+          {POPULAR_GAMES.map((g) => (
+            <Link key={g.name} href={`/games/${g.slug}`} className="space-y-1.5 block">
+              <div
+                className={`h-24 rounded-xl p-2 bg-gradient-to-br ${g.grad} border border-[#ff9801]/60 shadow flex flex-col justify-between`}
+              >
+                <span className="self-end text-[9px] bg-black/35 px-1.5 py-0.5 rounded-full font-bold">
+                  WinGo
+                </span>
+                <span className="text-xs font-extrabold leading-tight drop-shadow">{g.name}</span>
+              </div>
+              <div className="relative h-4 rounded bg-white overflow-hidden flex items-center justify-between px-1.5 text-[9px] font-bold">
+                <div
+                  className="absolute inset-y-0 left-0 bg-[#eb8a1f]"
+                  style={{ width: `${g.odds}%` }}
+                />
+                <span className="relative z-10 text-white">odds of</span>
+                <span className="relative z-10 text-[#111] tabular-nums">{g.odds.toFixed(2)}%</span>
+              </div>
             </Link>
           ))}
         </div>
       </div>
 
-      {/* 5. Dragon Assistant Banner */}
-      <div className="bg-white rounded-2xl p-3 shadow-sm flex items-center justify-between border border-slate-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl daman-gradient flex items-center justify-center text-white">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-[#1e2637]">Win Go Dragon Assistant</div>
-            <div className="text-[10px] text-slate-400">Live streak &amp; trend helper</div>
-          </div>
+      {/* 5. Winning Information Section (Dark #2e2e2e cards) */}
+      <div className="space-y-2.5 pt-1">
+        <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <span className="w-1 h-4 rounded-full bg-[#ff9801]" />
+          <span>Winning information</span>
         </div>
-        <Link
-          href="/games/big-small"
-          className="px-3.5 py-1 rounded-full daman-gradient text-white text-xs font-bold"
-        >
-          Enter
-        </Link>
-      </div>
 
-      {/* 6. Winning Information */}
-      <div className="space-y-2">
-        <div className="text-sm font-bold text-[#1e2637] border-l-4 border-[#f95959] pl-2">
-          Winning information
-        </div>
         <div className="space-y-2">
-          {winners.map((w, i) => (
+          {WINNERS.map((w, idx) => (
             <div
-              key={i}
-              className="bg-white rounded-xl p-2.5 shadow-sm flex items-center justify-between text-xs"
+              key={idx}
+              className="bg-[#2e2e2e] rounded-xl p-2.5 flex items-center justify-between text-xs shadow-sm"
             >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#f7f8ff] border border-slate-200 flex items-center justify-center font-bold text-[#f95959]">
-                  M
+                <div
+                  className={`w-10 h-10 rounded-full bg-gradient-to-br ${w.avatarBg} flex items-center justify-center font-bold text-white shadow`}
+                >
+                  {w.user.slice(0, 1)}
                 </div>
-                <span className="font-semibold text-slate-700">{w.user}</span>
+                <div>
+                  <div className="font-semibold text-white">{w.user}</div>
+                  <div className="text-[10px] text-[#ff9801]">{w.game}</div>
+                </div>
               </div>
               <div className="text-right">
-                <div className="font-bold text-[#1e2637]">Receive {w.amount}</div>
-                <div className="text-[10px] text-slate-400">{w.game}</div>
+                <div className="font-bold text-white tabular-nums">Receive {w.amount}</div>
+                <div className="text-[10px] text-slate-400">Winning amount</div>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 7. Today's Earnings Chart (Top 3 Podium) */}
-      <div className="space-y-2">
-        <div className="text-sm font-bold text-[#1e2637] border-l-4 border-[#f95959] pl-2">
-          Today&apos;s earnings chart
-        </div>
-        <div className="grid grid-cols-3 gap-2 items-end pt-3">
-          <div className="bg-white rounded-2xl p-2.5 text-center shadow-sm border border-slate-100">
-            <div className="text-[10px] font-bold text-slate-400">NO.2</div>
-            <div className="text-xs font-bold text-[#1e2637] mt-1">Mem***291</div>
-            <div className="mt-1 px-2 py-0.5 rounded-full bg-slate-100 text-[#f95959] text-[10px] font-bold">
-              ₹18,400
-            </div>
-          </div>
-          <div className="bg-gradient-to-b from-[#ff9a8e] to-[#f95959] text-white rounded-2xl p-3 text-center shadow-md -mt-2">
-            <div className="text-[10px] font-extrabold">NO.1</div>
-            <div className="text-xs font-bold mt-1">Mem***842</div>
-            <div className="mt-1 px-2 py-0.5 rounded-full bg-white text-[#f95959] text-[10px] font-extrabold">
-              ₹42,950
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl p-2.5 text-center shadow-sm border border-slate-100">
-            <div className="text-[10px] font-bold text-amber-600">NO.3</div>
-            <div className="text-xs font-bold text-[#1e2637] mt-1">Mem***503</div>
-            <div className="mt-1 px-2 py-0.5 rounded-full bg-slate-100 text-[#f95959] text-[10px] font-bold">
-              ₹12,110
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 8. Footer */}
-      <div className="bg-white rounded-2xl p-4 text-center space-y-3 shadow-sm">
-        <div className="flex items-center justify-center gap-2">
-          <span className="px-2 py-0.5 rounded-full border border-[#f95959] text-[#f95959] text-[10px] font-bold">
-            18+
-          </span>
-          <span className="text-xs font-bold text-[#1e2637]">ZayranClub Demo Platform</span>
-        </div>
-        <div className="flex justify-center gap-4 text-[11px] text-slate-500">
-          <Link href="/support" className="flex items-center gap-1">
-            <Headphones className="w-3.5 h-3.5 text-[#f95959]" /> 24/7 Support
-          </Link>
-          <Link href="/history" className="flex items-center gap-1">
-            <BookOpen className="w-3.5 h-3.5 text-[#f95959]" /> Guide
-          </Link>
-          <Link href="/admin" className="flex items-center gap-1">
-            <Info className="w-3.5 h-3.5 text-[#f95959]" /> Admin
-          </Link>
-        </div>
-      </div>
+      {/* Floating Spin Wheel Quick Button (matching ezgif.gif wheel widget) */}
+      <Link
+        href="/rewards"
+        title="Invite Spin Wheel"
+        className="fixed bottom-24 right-4 z-30 w-12 h-12 rounded-full bg-gradient-to-br from-[#ffcf40] via-[#ff5252] to-[#ff9801] p-1 shadow-xl flex items-center justify-center border-2 border-white animate-bounce"
+      >
+        <Sparkles className="w-5 h-5 text-white" />
+      </Link>
     </div>
   );
 }

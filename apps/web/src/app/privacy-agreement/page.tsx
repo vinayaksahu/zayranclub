@@ -8,8 +8,8 @@ export default function PrivacyAgreementPage() {
   const router = useRouter();
 
   return (
-    <div className="space-y-4">
-      <div className="bg-white -mx-3 -mt-3 px-4 py-3.5 flex items-center gap-3 border-b border-slate-100">
+    <div className="px-3 py-3 space-y-4">
+      <div className="bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3 border border-slate-100">
         <button onClick={() => router.back()} className="p-1 text-[#1e2637]">
           <ChevronLeft className="w-5 h-5" />
         </button>

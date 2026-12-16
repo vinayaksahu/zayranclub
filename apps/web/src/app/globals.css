@@ -2,8 +2,15 @@
 @source "../src";
 
 :root {
-  --bg-outer: #9195a3;
-  --bg-app: #f7f8ff;
+  --bg-outer: #8a8f9e;
+  --bg-app: #1f1f1f;
+  --bg-wingo: #292929;
+  --bg-wingo-card: #3a3a3a;
+  --orange-start: #ff9801;
+  --orange-end: #e67401;
+  --gold-start: #fae59f;
+  --gold-end: #c4933f;
+  --gold-text: #8f5206;
   --coral-start: #f95959;
   --coral-end: #ff9a8e;
 }
@@ -15,8 +22,8 @@ html {
 
 body {
   background-color: var(--bg-outer);
-  color: #1e2637;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  color: #ffffff;
+  font-family: "Roboto", "Inter", system-ui, -apple-system, sans-serif;
 }
 
 .tabular-nums {
@@ -29,4 +36,63 @@ body {
 
 .daman-header-gradient {
   background: linear-gradient(180deg, #f95959 0%, #ff8278 100%);
+}
+
+.zanthium-orange-gradient {
+  background: linear-gradient(90deg, rgb(255, 152, 1) 0%, rgb(230, 116, 1) 100%);
+}
+
+.wingo-gold-gradient {
+  background: linear-gradient(153.24deg, #c4933f 5.33%, #fae59f 93.42%);
+}
+
+.wingo-gold-btn {
+  background: linear-gradient(180deg, #fae59f 0%, #c4933f 100%);
+}
+
+.wingo-tab-active {
+  background: linear-gradient(180deg, #eab456 0%, #ffecac 100%);
+}
+
+@keyframes wingoMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-wingo-marquee {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: wingoMarquee 16s linear infinite;
+}
+
+@keyframes popupZoomIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-popup-zoom {
+  animation: popupZoomIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sheetSlideUp {
+  0% {
+    transform: translateY(100%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

@@ -96,25 +96,25 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="daman-header-gradient -mx-3 -mt-3 px-4 py-5 text-white">
+    <div className="bg-[#1f1f1f] min-h-screen space-y-4 pb-8 text-white">
+      <div className="zanthium-orange-gradient px-4 py-5 text-white">
         <h1 className="text-lg font-bold">Register</h1>
         <p className="text-[11px] opacity-90 mt-0.5">
           Please register by phone number
         </p>
       </div>
 
-      <form onSubmit={handleRegister} className="space-y-4 px-1">
+      <form onSubmit={handleRegister} className="space-y-4 px-3">
         {/* Phone number */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1e2637]">
-            <Smartphone className="w-4 h-4 text-[#f95959]" /> Phone number
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Smartphone className="w-4 h-4 text-[#ff9801]" /> Phone number
           </label>
           <div className="flex gap-2">
             <select
               value={countryCode}
               onChange={(e) => setCountryCode(e.target.value)}
-              className="px-2.5 py-2.5 rounded-xl bg-white text-xs font-semibold text-[#1e2637] shadow-sm border border-slate-100"
+              className="px-2.5 py-2.5 rounded-xl bg-[#2e2e2e] text-xs font-semibold text-white border border-white/10"
             >
               <option value="+91">+91</option>
               <option value="+971">+971</option>
@@ -127,15 +127,15 @@ export default function RegisterPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Please enter the phone number"
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white text-xs text-[#1e2637] shadow-sm border border-slate-100"
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#2e2e2e] text-xs text-white placeholder:text-slate-400 border border-white/10"
             />
           </div>
         </div>
 
         {/* Set password */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1e2637]">
-            <Lock className="w-4 h-4 text-[#f95959]" /> Set password
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Lock className="w-4 h-4 text-[#ff9801]" /> Set password
           </label>
           <div className="relative">
             <input
@@ -144,7 +144,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Set password"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs text-[#1e2637] shadow-sm border border-slate-100 pr-10"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#2e2e2e] text-xs text-white placeholder:text-slate-400 border border-white/10 pr-10"
             />
             <button
               type="button"
@@ -158,8 +158,8 @@ export default function RegisterPage() {
 
         {/* Confirm password */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1e2637]">
-            <Lock className="w-4 h-4 text-[#f95959]" /> Confirm password
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Lock className="w-4 h-4 text-[#ff9801]" /> Confirm password
           </label>
           <div className="relative">
             <input
@@ -168,7 +168,7 @@ export default function RegisterPage() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm password"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs text-[#1e2637] shadow-sm border border-slate-100 pr-10"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#2e2e2e] text-xs text-white placeholder:text-slate-400 border border-white/10 pr-10"
             />
             <button
               type="button"
@@ -182,29 +182,29 @@ export default function RegisterPage() {
 
         {/* Invite code */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1e2637]">
-            <Gift className="w-4 h-4 text-[#f95959]" /> Invite code
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Gift className="w-4 h-4 text-[#ff9801]" /> Invite code
           </label>
           <input
             type="text"
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value)}
             placeholder="Optional"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs text-[#1e2637] shadow-sm border border-slate-100"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#2e2e2e] text-xs text-white placeholder:text-slate-400 border border-white/10"
           />
         </div>
 
         {/* Privacy Agreement */}
-        <label className="flex items-center gap-2 text-[11px] text-slate-500">
+        <label className="flex items-center gap-2 text-[11px] text-slate-300">
           <input
             type="checkbox"
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
-            className="accent-[#f95959] w-4 h-4 rounded-full"
+            className="accent-[#ff9801] w-4 h-4 rounded-full"
           />
           <span>
             I have read and agree{" "}
-            <Link href="/privacy-agreement" className="text-[#f95959] underline">
+            <Link href="/privacy-agreement" className="text-[#ff9801] underline">
               【Privacy Agreement】
             </Link>
           </span>
@@ -212,20 +212,20 @@ export default function RegisterPage() {
 
         <button
           type="submit"
-          className="w-full py-3 rounded-full daman-gradient text-white font-bold text-sm shadow-md"
+          className="w-full py-3 rounded-full zanthium-orange-gradient text-white font-bold text-sm shadow-md"
         >
           Register
         </button>
 
         <Link
           href="/login"
-          className="block text-center w-full py-2.5 rounded-full border border-[#f95959] text-[#f95959] font-semibold text-xs bg-white"
+          className="block text-center w-full py-2.5 rounded-full border border-[#ff9801] text-[#ff9801] font-semibold text-xs bg-[#2e2e2e]"
         >
           I have an account <span className="font-bold">Login</span>
         </Link>
 
         {msg && (
-          <div className="text-xs text-center font-semibold text-[#18b660]">{msg}</div>
+          <div className="text-xs text-center font-semibold text-[#40ad72]">{msg}</div>
         )}
       </form>
     </div>

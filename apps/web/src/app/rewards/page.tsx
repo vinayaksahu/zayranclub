@@ -133,28 +133,28 @@ export default function RewardsPage() {
       id: "activityAward",
       label: promos.activityAward.title,
       icon: Award,
-      color: "text-[#f95959]",
+      color: "text-[#ff9801]",
       enabled: promos.activityAward.enabled,
     },
     {
       id: "invitationBonus",
       label: promos.invitationBonus.title,
       icon: Users,
-      color: "text-[#ffa82e]",
+      color: "text-[#f97316]",
       enabled: promos.invitationBonus.enabled,
     },
     {
       id: "bettingRebate",
       label: promos.bettingRebate.title,
       icon: Percent,
-      color: "text-[#18b660]",
+      color: "text-[#40ad72]",
       enabled: promos.bettingRebate.enabled,
     },
     {
       id: "superJackpot",
       label: promos.superJackpot.title,
       icon: Trophy,
-      color: "text-[#c86eff]",
+      color: "text-[#b659fe]",
       enabled: promos.superJackpot.enabled,
     },
     {
@@ -170,158 +170,189 @@ export default function RewardsPage() {
     promos.attendanceBonus.days.find((d) => d.day === attendanceDay)?.reward ?? 250;
 
   return (
-    <div className="space-y-3.5">
-      {/* Coral Header Summary */}
-      <div className="daman-header-gradient -mx-3 -mt-3 px-4 py-5 text-white space-y-3 rounded-b-3xl">
-        <div className="flex items-center justify-between">
+    <div className="bg-[#1f1f1f] min-h-screen pb-8 space-y-3.5">
+      {/* Orange Activity Banner (matching /User/activity.php) */}
+      <div className="zanthium-orange-gradient px-4 pt-3 pb-5 text-white space-y-2.5">
+        <div className="text-base font-semibold">Activity</div>
+        <div className="text-[11px] opacity-95">
+          Please Remember to follow the Event Page !!!
+        </div>
+        <div className="pt-1 flex items-center justify-between bg-black/15 rounded-xl p-3">
           <div>
-            <div className="text-[11px] opacity-90">Today&apos;s bonus</div>
-            <div className="text-xl font-extrabold tabular-nums">
+            <div className="text-[10px] opacity-90">Today&apos;s bonus</div>
+            <div className="text-lg font-extrabold tabular-nums">
               ₹{todayBonusEarned.toFixed(2)}
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[11px] opacity-90">Total bonus</div>
-            <div className="text-xl font-extrabold tabular-nums">
+            <div className="text-[10px] opacity-90">Total bonus</div>
+            <div className="text-lg font-extrabold tabular-nums">
               ₹{totalBonusEarned.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </div>
           </div>
         </div>
-        <button
-          onClick={() => setActiveModal("activityAward")}
-          className="px-4 py-1 rounded-full bg-white text-[#f95959] text-xs font-bold shadow"
-        >
-          Bonus details
-        </button>
       </div>
 
-      {/* 5 Shortcut Tiles */}
-      <div className="bg-white rounded-2xl p-3 shadow-sm grid grid-cols-5 gap-1.5 text-center">
-        {shortcuts.map((s) => {
-          const Icon = s.icon;
-          return (
-            <button
-              key={s.id}
-              onClick={() => setActiveModal(s.id)}
-              className={`flex flex-col items-center gap-1 ${!s.enabled ? "opacity-45" : ""}`}
-            >
-              <div className="w-10 h-10 rounded-xl bg-[#f7f8ff] flex items-center justify-center">
-                <Icon className={`w-5 h-5 ${s.color}`} />
-              </div>
-              <span className="text-[10px] text-slate-600 leading-tight">{s.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 2 Feature Cards: Gifts & Attendance Bonus */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="bg-white rounded-2xl p-3.5 shadow-sm space-y-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#1e2637]">
-            <Gift className="w-4 h-4 text-[#f95959]" /> {promos.gifts.title}
-          </div>
-          <input
-            type="text"
-            value={giftCode}
-            onChange={(e) => setGiftCode(e.target.value)}
-            placeholder="Try ZAYRAN500"
-            className="w-full px-2.5 py-1.5 rounded-lg bg-[#f7f8ff] text-xs border border-slate-200 uppercase"
-          />
-          <button
-            onClick={handleGiftRedeem}
-            className="w-full py-1.5 rounded-full daman-gradient text-white text-xs font-bold"
-          >
-            Receive
-          </button>
-          {giftMsg && (
-            <div
-              className={`text-[10px] font-semibold ${
-                giftError ? "text-[#fb5b5b]" : "text-[#18b660]"
-              }`}
-            >
-              {giftMsg}
-            </div>
-          )}
+      <div className="px-3 space-y-3.5">
+        {/* 5 Shortcut Tiles */}
+        <div className="bg-[#2e2e2e] rounded-2xl p-3 shadow-sm grid grid-cols-5 gap-1.5 text-center">
+          {shortcuts.map((s) => {
+            const Icon = s.icon;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setActiveModal(s.id)}
+                className={`flex flex-col items-center gap-1 ${!s.enabled ? "opacity-45" : ""}`}
+              >
+                <div className="w-10 h-10 rounded-xl bg-[#3A3A3A] flex items-center justify-center">
+                  <Icon className={`w-5 h-5 ${s.color}`} />
+                </div>
+                <span className="text-[10px] text-slate-200 leading-tight">{s.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="bg-white rounded-2xl p-3.5 shadow-sm flex flex-col justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1e2637]">
-              <CalendarCheck className="w-4 h-4 text-[#ffa82e]" /> {promos.attendanceBonus.title}
+        {/* 2 Feature White Cards: Gifts & Attendance Bonus (matching step_34.png) */}
+        <div className="grid grid-cols-2 gap-2.5 text-[#151515]">
+          <div className="bg-white rounded-xl overflow-hidden shadow-sm flex flex-col">
+            <div className="h-24 bg-gradient-to-br from-[#ff8a7a] to-[#ff5f52] flex items-center justify-center text-white">
+              <Gift className="w-10 h-10 drop-shadow" />
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">
-              Day {attendanceDay} reward: +₹{todayRewardPreview}.00 ZC
-            </p>
-            {attendanceMsg && (
-              <div className="text-[10px] text-[#18b660] font-semibold mt-0.5">{attendanceMsg}</div>
-            )}
+            <div className="p-2.5 space-y-2 flex-1 flex flex-col justify-between">
+              <div className="text-xs font-bold">{promos.gifts.title}</div>
+              <input
+                type="text"
+                value={giftCode}
+                onChange={(e) => setGiftCode(e.target.value)}
+                placeholder="Try ZAYRAN500"
+                className="w-full px-2 py-1.5 rounded-lg bg-slate-100 text-xs border border-slate-200 uppercase"
+              />
+              <button
+                type="button"
+                onClick={handleGiftRedeem}
+                className="w-full py-1.5 rounded-full zanthium-orange-gradient text-white text-xs font-bold"
+              >
+                Receive
+              </button>
+              {giftMsg && (
+                <div
+                  className={`text-[10px] font-semibold ${
+                    giftError ? "text-[#fd565c]" : "text-[#40ad72]"
+                  }`}
+                >
+                  {giftMsg}
+                </div>
+              )}
+            </div>
           </div>
-          <button
-            disabled={claimedToday || !promos.attendanceBonus.enabled}
-            onClick={handleCheckIn}
-            className="w-full py-1.5 rounded-full daman-gradient text-white text-xs font-bold disabled:opacity-50"
-          >
-            {claimedToday ? "Checked In" : "Check In"}
-          </button>
-        </div>
-      </div>
 
-      {/* Activity Banner List */}
-      <div className="space-y-2">
-        {promos.banners
-          .filter((b) => b.active)
-          .map((b) => (
-            <div
-              key={b.id}
-              onClick={() => setActiveModal("activityAward")}
-              className="bg-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between border border-slate-100 cursor-pointer"
-            >
+          <div className="bg-white rounded-xl overflow-hidden shadow-sm flex flex-col">
+            <div className="h-24 bg-gradient-to-br from-[#ffb366] to-[#f97316] flex items-center justify-center text-white">
+              <CalendarCheck className="w-10 h-10 drop-shadow" />
+            </div>
+            <div className="p-2.5 space-y-2 flex-1 flex flex-col justify-between">
               <div>
-                <div className="text-xs font-bold text-[#1e2637]">{b.title}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">{b.rewardText}</div>
+                <div className="text-xs font-bold">{promos.attendanceBonus.title}</div>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Day {attendanceDay} reward: +₹{todayRewardPreview}.00 ZC
+                </p>
+                {attendanceMsg && (
+                  <div className="text-[10px] text-[#40ad72] font-semibold mt-0.5">
+                    {attendanceMsg}
+                  </div>
+                )}
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#f7f8ff] text-[#f95959] text-[10px] font-bold shrink-0">
-                View
-              </span>
+              <button
+                type="button"
+                disabled={claimedToday || !promos.attendanceBonus.enabled}
+                onClick={handleCheckIn}
+                className="w-full py-1.5 rounded-full zanthium-orange-gradient text-white text-xs font-bold disabled:opacity-50"
+              >
+                {claimedToday ? "Checked In" : "Check In"}
+              </button>
             </div>
-          ))}
+          </div>
+        </div>
+
+        {/* Full-Width Promo Banner Cards (matching step_34.png) */}
+        <div className="space-y-3">
+          {promos.banners
+            .filter((b) => b.active)
+            .map((b, idx) => (
+              <div
+                key={b.id}
+                onClick={() => setActiveModal("activityAward")}
+                className="bg-white rounded-xl overflow-hidden shadow-md cursor-pointer text-[#151515]"
+              >
+                <div
+                  className={`h-24 p-3 flex flex-col justify-between text-white ${
+                    idx % 2 === 0
+                      ? "bg-gradient-to-r from-[#d97706] via-[#f59e0b] to-[#b45309]"
+                      : "bg-gradient-to-r from-[#ea580c] via-[#f97316] to-[#c2410c]"
+                  }`}
+                >
+                  <span className="self-start px-2 py-0.5 rounded bg-black/25 text-[9px] font-extrabold uppercase">
+                    {b.tag}
+                  </span>
+                  <div className="text-base font-black tracking-tight uppercase drop-shadow">
+                    {b.rewardText}
+                  </div>
+                </div>
+                <div className="px-3 py-2.5 flex items-center justify-between">
+                  <div className="text-xs font-extrabold uppercase">{b.title}</div>
+                  <span className="text-[10px] font-bold text-[#e67401]">View &gt;</span>
+                </div>
+              </div>
+            ))}
+          <div className="text-center text-xs text-slate-400 py-2">No more</div>
+        </div>
       </div>
 
       {/* Promotion Detail Modal */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-[420px] bg-white rounded-t-3xl sm:rounded-3xl p-4 space-y-3 shadow-2xl max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm font-extrabold text-[#1e2637]">
-                {promos[activeModal].title}
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => {
+            setActiveModal(null);
+            setWheelWinMsg("");
+          }}
+        >
+          <div
+            className="w-full max-w-[420px] bg-[#292929] rounded-t-2xl sm:rounded-2xl p-4 space-y-3 shadow-2xl max-h-[85vh] overflow-y-auto text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <h3 className="text-sm font-extrabold">{promos[activeModal].title}</h3>
               <button
+                type="button"
                 onClick={() => {
                   setActiveModal(null);
                   setWheelWinMsg("");
                 }}
-                className="p-1.5 rounded-full bg-slate-100 text-slate-500"
+                className="p-1.5 rounded-full bg-[#3A3A3A] text-slate-300"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-500">{promos[activeModal].subtitle}</p>
+            <p className="text-xs text-slate-300">{promos[activeModal].subtitle}</p>
 
             {activeModal === "activityAward" && (
               <div className="space-y-2 text-xs">
                 {promos.activityAward.tiers.map((t) => (
                   <div
                     key={t.id}
-                    className="p-3 rounded-xl bg-[#f7f8ff] flex items-center justify-between"
+                    className="p-3 rounded-xl bg-[#3A3A3A] flex items-center justify-between"
                   >
                     <div>
-                      <div className="font-bold text-[#1e2637]">{t.label}</div>
+                      <div className="font-bold text-white">{t.label}</div>
                       <div className="text-[10px] text-slate-400">
                         Target: ₹{t.targetWager.toLocaleString("en-IN")}
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-full daman-gradient text-white font-bold">
+                    <span className="px-3 py-1 rounded-full zanthium-orange-gradient text-white font-bold">
                       +₹{t.reward}
                     </span>
                   </div>
@@ -331,7 +362,7 @@ export default function RewardsPage() {
 
             {activeModal === "invitationBonus" && (
               <div className="space-y-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-semibold">
+                <div className="p-2.5 rounded-xl bg-amber-950/60 text-amber-300 text-[11px] font-semibold">
                   L1: {promos.invitationBonus.level1CommissionPct}% • L2:{" "}
                   {promos.invitationBonus.level2CommissionPct}% • L3:{" "}
                   {promos.invitationBonus.level3CommissionPct}%
@@ -339,10 +370,10 @@ export default function RewardsPage() {
                 {promos.invitationBonus.tiers.map((t) => (
                   <div
                     key={t.id}
-                    className="p-3 rounded-xl bg-[#f7f8ff] flex items-center justify-between"
+                    className="p-3 rounded-xl bg-[#3A3A3A] flex items-center justify-between"
                   >
                     <span className="font-bold">Invite {t.invitees} qualified friends</span>
-                    <span className="font-extrabold text-[#18b660]">+₹{t.reward} ZC</span>
+                    <span className="font-extrabold text-[#40ad72]">+₹{t.reward} ZC</span>
                   </div>
                 ))}
               </div>
@@ -353,10 +384,10 @@ export default function RewardsPage() {
                 {promos.bettingRebate.rates.map((r) => (
                   <div
                     key={r.category}
-                    className="p-3 rounded-xl bg-[#f7f8ff] flex items-center justify-between"
+                    className="p-3 rounded-xl bg-[#3A3A3A] flex items-center justify-between"
                   >
                     <span className="font-bold">{r.category}</span>
-                    <span className="font-extrabold text-[#18b660]">{r.ratePct}% Cashback</span>
+                    <span className="font-extrabold text-[#40ad72]">{r.ratePct}% Cashback</span>
                   </div>
                 ))}
               </div>
@@ -364,7 +395,7 @@ export default function RewardsPage() {
 
             {activeModal === "superJackpot" && (
               <div className="space-y-2 text-xs">
-                <div className="p-3 rounded-xl daman-gradient text-white text-center">
+                <div className="p-3 rounded-xl zanthium-orange-gradient text-white text-center">
                   <div className="text-[11px] opacity-90">Live Super Jackpot Pool</div>
                   <div className="text-2xl font-black">
                     ₹{promos.superJackpot.poolDisplayAmount.toLocaleString("en-IN")}
@@ -373,10 +404,10 @@ export default function RewardsPage() {
                 {promos.superJackpot.tiers.map((t) => (
                   <div
                     key={t.id}
-                    className="p-3 rounded-xl bg-[#f7f8ff] flex items-center justify-between"
+                    className="p-3 rounded-xl bg-[#3A3A3A] flex items-center justify-between"
                   >
                     <span className="font-bold">Hit {t.minMultiplier}x+ Multiplier</span>
-                    <span className="font-extrabold text-[#c86eff]">+₹{t.reward} ZC</span>
+                    <span className="font-extrabold text-[#b659fe]">+₹{t.reward} ZC</span>
                   </div>
                 ))}
               </div>
@@ -388,9 +419,9 @@ export default function RewardsPage() {
                   {promos.inviteWheel.segments.map((seg) => (
                     <div
                       key={seg.id}
-                      className="p-2 rounded-xl bg-[#f7f8ff] border border-slate-200 flex items-center justify-between"
+                      className="p-2 rounded-xl bg-[#3A3A3A] border border-white/10 flex items-center justify-between"
                     >
-                      <span className="font-bold text-[#1e2637]">{seg.label}</span>
+                      <span className="font-bold text-white">{seg.label}</span>
                       <span
                         className="w-3 h-3 rounded-full"
                         style={{ backgroundColor: seg.color }}
@@ -399,13 +430,14 @@ export default function RewardsPage() {
                   ))}
                 </div>
                 <button
+                  type="button"
                   onClick={handleSpinWheel}
-                  className="w-full py-2.5 rounded-full daman-gradient text-white font-bold shadow"
+                  className="w-full py-2.5 rounded-full zanthium-orange-gradient text-white font-bold shadow"
                 >
                   Spin Demo Invite Wheel
                 </button>
                 {wheelWinMsg && (
-                  <div className="text-center font-bold text-[#18b660]">{wheelWinMsg}</div>
+                  <div className="text-center font-bold text-[#40ad72]">{wheelWinMsg}</div>
                 )}
               </div>
             )}

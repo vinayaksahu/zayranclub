@@ -15,8 +15,8 @@ export default function HistoryPage() {
   }, []);
 
   return (
-    <div className="space-y-3">
-      <div className="daman-header-gradient -mx-3 -mt-3 px-4 py-5 text-white rounded-b-3xl">
+    <div className="bg-[#1f1f1f] min-h-screen space-y-3 pb-8">
+      <div className="zanthium-orange-gradient px-4 py-5 text-white rounded-b-3xl">
         <div className="flex items-center gap-2 text-lg font-extrabold">
           <History className="w-5 h-5" /> Game History
         </div>
@@ -25,24 +25,24 @@ export default function HistoryPage() {
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="px-3 space-y-2">
         {rows.map((r) => (
           <div
             key={r.id}
-            className="p-3.5 rounded-2xl bg-white border border-slate-100 shadow-sm flex items-center justify-between text-xs"
+            className="p-3.5 rounded-2xl bg-[#2e2e2e] border border-white/10 shadow-sm flex items-center justify-between text-xs"
           >
             <div>
-              <div className="font-bold text-[#1e2637]">{r.gameName}</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="font-bold text-white">{r.gameName}</div>
+              <div className="text-[11px] text-slate-300">
                 Choice: {r.choice} • Wager: ₹{r.wager.toLocaleString("en-IN")}
               </div>
               <div className="text-[10px] font-mono text-slate-400">Round #{r.roundNumber}</div>
             </div>
             <div className="text-right">
-              <div className="font-extrabold text-[#1e2637] tabular-nums">
+              <div className="font-extrabold text-white tabular-nums">
                 ₹{r.payout.toLocaleString("en-IN")}
               </div>
-              <div className={`font-bold ${r.isWin ? "text-[#18b660]" : "text-[#fb5b5b]"}`}>
+              <div className={`font-bold ${r.isWin ? "text-[#40ad72]" : "text-[#fd565c]"}`}>
                 {r.isWin ? "WON" : "LOST"}
               </div>
             </div>
