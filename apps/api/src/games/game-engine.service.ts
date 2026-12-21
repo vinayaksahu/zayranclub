@@ -37,6 +37,34 @@ export interface RummyOutcome {
   outcomeHash: string;
 }
 
+export type ChickenRoadDifficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'DAREDEVIL';
+
+export const CHICKEN_ROAD_PROFILES: Record<
+  ChickenRoadDifficulty,
+  { lanes: number; hazardChance: number; label: string }
+> = {
+  EASY: { lanes: 24, hazardChance: 1 / 25, label: 'Easy' },
+  MEDIUM: { lanes: 22, hazardChance: 3 / 25, label: 'Medium' },
+  HARD: { lanes: 20, hazardChance: 5 / 25, label: 'Hard' },
+  DAREDEVIL: { lanes: 15, hazardChance: 10 / 25, label: 'Daredevil' },
+};
+
+export interface ChickenRoadRun {
+  difficulty: ChickenRoadDifficulty;
+  lanes: number;
+  trapLane: number | null;
+  multipliers: number[];
+  serverSeed: string;
+  outcomeHash: string;
+}
+
+export interface TowerRushRun {
+  maxFloors: number;
+  bonusFloors: number[];
+  serverSeed: string;
+  outcomeHash: string;
+}
+
 @Injectable()
 export class GameEngineService {
   generateServerSeed(): string {
@@ -196,5 +224,72 @@ export class GameEngineService {
       serverSeed,
       outcomeHash,
     };
+  }
+
+  // GAME 6: CHICKEN ROAD (step-multiplier lane crossing)
+  calculateChickenRoadMultiplier(
+    difficulty: ChickenRoadDifficulty,
+    step: number,
+    rtp = 97,
+  ): number {
+    if (step <= 0) return 1;
+    const profile = CHICKEN_ROAD_PROFILES[difficulty];
+    const safeProb = 1 - profile.hazardChance;
+    const clampedRtp = Math.min(0.995, Math.max(0.8, rtp / 100));
+    const raw = clampedRtp / Math.pow(safeProb, step);
+    return Number(Math.max(1.01, Math.min(raw, 100000)).toFixed(2));
+  }
+
+  generateChickenRoadRun(
+    difficulty: ChickenRoadDifficulty = 'EASY',
+    rtp = 97,
+  ): ChickenRoadRun {
+    const profile = CHICKEN_ROAD_PROFILES[difficulty] ?? CHICKEN_ROAD_PROFILES.EASY;
+    const serverSeed = this.generateServerSeed();
+    const multipliers = Array.from({ length: profile.lanes }, (_, idx) =>
+      this.calculateChickenRoadMultiplier(difficulty, idx + 1, rtp),
+    );
+    let trapLane: number | null = null;
+    for (let lane = 1; lane <= profile.lanes; lane++) {
+      const roll = crypto.randomInt(0, 10000) / 10000;
+      if (roll < profile.hazardChance) {
+        trapLane = lane;
+        break;
+      }
+    }
+    const outcomeHash = this.hashOutcome(serverSeed, { difficulty, trapLane });
+    return {
+      difficulty,
+      lanes: profile.lanes,
+      trapLane,
+      multipliers,
+      serverSeed,
+      outcomeHash,
+    };
+  }
+
+  // GAME 7: TOWER RUSH (floor-stacking multiplier)
+  calculateTowerRushMultiplier(
+    floorsStacked: number,
+    perfectCount = 0,
+    rtp = 97,
+  ): number {
+    if (floorsStacked <= 0) return 1;
+    const clampedRtp = Math.min(0.995, Math.max(0.8, rtp / 100));
+    const base = Math.pow(1.22, floorsStacked);
+    const perfectBonus = 1 + perfectCount * 0.08;
+    return Number(Math.min(1000, clampedRtp * base * perfectBonus).toFixed(2));
+  }
+
+  generateTowerRushRun(maxFloors = 25, bonusChancePct = 18): TowerRushRun {
+    const serverSeed = this.generateServerSeed();
+    const bonusFloors: number[] = [];
+    for (let f = 3; f <= maxFloors; f++) {
+      if (crypto.randomInt(0, 100) < bonusChancePct) {
+        bonusFloors.push(f);
+      }
+    }
+    const outcomeHash = this.hashOutcome(serverSeed, { maxFloors, bonusFloors });
+    return { maxFloors, bonusFloors, serverSeed, outcomeHash };
   }
 }

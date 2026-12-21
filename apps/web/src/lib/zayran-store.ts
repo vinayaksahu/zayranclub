@@ -6,6 +6,10 @@ export type UsdtNetwork = "TRC20" | "BEP20";
 export type GameType =
   | "BIG_SMALL"
   | "CRASH"
+  | "AVIATOR"
+  | "CHICKEN_ROAD"
+  | "LUCKY_JET"
+  | "TOWER_RUSH"
   | "ANDAR_BAHAR"
   | "MINES"
   | "RUMMY"
@@ -602,6 +606,91 @@ export const INITIAL_GAMES: ManagedGame[] = [
       numberMultiplier: 9.0,
       violetMultiplier: 4.5,
       intervals: ["30sec", "1Min", "3Min", "5Min"],
+      provablyFairMode: "CSPRNG_AUTO",
+    },
+  },
+  {
+    id: "game-aviator",
+    slug: "aviator",
+    type: "AVIATOR",
+    name: "Aviator Flight",
+    category: "Crash",
+    description: "Dual-bet propeller crash arena with auto-cashout & live multiplier curve",
+    isActive: true,
+    minWager: 10,
+    maxWager: 25000,
+    rtp: 97.0,
+    houseEdge: 3.0,
+    roundsPlayed: 14890,
+    totalWagered: 3420500,
+    totalPayout: 3317885,
+    config: {
+      maxMultiplierCap: 500,
+      instantCrashPct: 3.0,
+      countdownSec: 5,
+      provablyFairMode: "CSPRNG_AUTO",
+    },
+  },
+  {
+    id: "game-chicken-road",
+    slug: "chicken-road",
+    type: "CHICKEN_ROAD",
+    name: "Chicken Road",
+    category: "Arcade",
+    description: "Cross risky lanes step-by-step across 4 difficulty modes for rising multipliers",
+    isActive: true,
+    minWager: 10,
+    maxWager: 15000,
+    rtp: 97.0,
+    houseEdge: 3.0,
+    roundsPlayed: 9640,
+    totalWagered: 1645000,
+    totalPayout: 1595650,
+    config: {
+      difficulties: ["EASY", "MEDIUM", "HARD", "DAREDEVIL"],
+      provablyFairMode: "CSPRNG_AUTO",
+    },
+  },
+  {
+    id: "game-lucky-jet",
+    slug: "lucky-jet",
+    type: "LUCKY_JET",
+    name: "Lucky Jet",
+    category: "Crash",
+    description: "Neon jetpack ascent crash game with dual slots & auto-bet controls",
+    isActive: true,
+    minWager: 10,
+    maxWager: 25000,
+    rtp: 97.0,
+    houseEdge: 3.0,
+    roundsPlayed: 10320,
+    totalWagered: 2198000,
+    totalPayout: 2132060,
+    config: {
+      maxMultiplierCap: 500,
+      instantCrashPct: 3.0,
+      countdownSec: 5,
+      provablyFairMode: "CSPRNG_AUTO",
+    },
+  },
+  {
+    id: "game-tower-rush",
+    slug: "tower-rush",
+    type: "TOWER_RUSH",
+    name: "Tower Rush",
+    category: "Arcade",
+    description: "Drop swinging floors to stack a skyline tower and cash out before it tumbles",
+    isActive: true,
+    minWager: 10,
+    maxWager: 15000,
+    rtp: 97.0,
+    houseEdge: 3.0,
+    roundsPlayed: 7420,
+    totalWagered: 1284000,
+    totalPayout: 1245480,
+    config: {
+      maxFloors: 25,
+      bonusFloorChancePct: 18,
       provablyFairMode: "CSPRNG_AUTO",
     },
   },
@@ -1206,11 +1295,20 @@ export function loadZayranStore(): ZayranStoreState {
     }
     const parsed = JSON.parse(raw) as Partial<ZayranStoreState>;
     const defaults = createInitialStore();
+    const mergedGames = (() => {
+      if (!parsed.games || parsed.games.length === 0) return defaults.games;
+      const existingIds = new Set(parsed.games.map((g) => g.id));
+      const existingSlugs = new Set(parsed.games.map((g) => g.slug));
+      const additions = defaults.games.filter(
+        (dg) => !existingIds.has(dg.id) && !(dg.slug !== "big-small" && existingSlugs.has(dg.slug))
+      );
+      return additions.length > 0 ? [...additions, ...parsed.games] : parsed.games;
+    })();
     return {
       users: parsed.users && parsed.users.length > 0 ? parsed.users : defaults.users,
       deposits: parsed.deposits ?? defaults.deposits,
       withdrawals: parsed.withdrawals ?? defaults.withdrawals,
-      games: parsed.games && parsed.games.length > 0 ? parsed.games : defaults.games,
+      games: mergedGames,
       gameHistory: parsed.gameHistory ?? defaults.gameHistory,
       promotions: { ...defaults.promotions, ...(parsed.promotions || {}) },
       platform: { ...defaults.platform, ...(parsed.platform || {}) },
@@ -1266,6 +1364,119 @@ export function resetZayranStore(): ZayranStoreState {
   const initial = createInitialStore();
   saveZayranStore(initial);
   return initial;
+}
+
+export function debitGameWager(amount: number): { ok: boolean; balance: number; error?: string } {
+  const clean = Number(amount.toFixed(2));
+  if (!Number.isFinite(clean) || clean <= 0) {
+    return { ok: false, balance: getSessionUser()?.balance ?? 0, error: "Invalid wager amount." };
+  }
+  const user = getSessionUser();
+  if (!user) {
+    return { ok: true, balance: 0 };
+  }
+  const store = loadZayranStore();
+  const target = store.users.find((u) => u.id === user.id || (user.uid && u.uid === user.uid));
+  if (!target) {
+    return { ok: true, balance: user.balance };
+  }
+  if (target.balance < clean) {
+    return { ok: false, balance: target.balance, error: "Insufficient virtual balance." };
+  }
+  const nextBal = Number((target.balance - clean).toFixed(2));
+  saveZayranStore({
+    ...store,
+    users: store.users.map((u) =>
+      u.id === target.id
+        ? { ...u, balance: nextBal, totalWager: Number((u.totalWager + clean).toFixed(2)) }
+        : u
+    ),
+  });
+  return { ok: true, balance: nextBal };
+}
+
+export function creditGameBalance(amount: number): number {
+  const clean = Number(amount.toFixed(2));
+  if (!Number.isFinite(clean) || clean === 0) return getSessionUser()?.balance ?? 0;
+  const user = getSessionUser();
+  if (!user) return 0;
+  const store = loadZayranStore();
+  const target = store.users.find((u) => u.id === user.id || (user.uid && u.uid === user.uid));
+  if (!target) return user.balance;
+  const nextBal = Math.max(0, Number((target.balance + clean).toFixed(2)));
+  saveZayranStore({
+    ...store,
+    users: store.users.map((u) => (u.id === target.id ? { ...u, balance: nextBal } : u)),
+  });
+  return nextBal;
+}
+
+export function refundGameWager(amount: number): number {
+  const clean = Number(amount.toFixed(2));
+  if (!Number.isFinite(clean) || clean <= 0) return getSessionUser()?.balance ?? 0;
+  const user = getSessionUser();
+  if (!user) return 0;
+  const store = loadZayranStore();
+  const target = store.users.find((u) => u.id === user.id || (user.uid && u.uid === user.uid));
+  if (!target) return user.balance;
+  const nextBal = Number((target.balance + clean).toFixed(2));
+  saveZayranStore({
+    ...store,
+    users: store.users.map((u) =>
+      u.id === target.id
+        ? { ...u, balance: nextBal, totalWager: Math.max(0, Number((u.totalWager - clean).toFixed(2))) }
+        : u
+    ),
+  });
+  return nextBal;
+}
+
+export function recordGameSettlement(params: {
+  gameType: GameType;
+  gameName: string;
+  wager: number;
+  payout: number;
+  multiplier: number;
+  choice: string;
+  outcomeHash: string;
+  roundNumber?: string;
+}): GameHistoryRecord {
+  const user = getSessionUser();
+  const store = loadZayranStore();
+  const cleanWager = Number(params.wager.toFixed(2));
+  const cleanPayout = Number(params.payout.toFixed(2));
+  const record: GameHistoryRecord = {
+    id: `gh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    roundNumber: params.roundNumber || String(Date.now()).slice(-11),
+    gameType: params.gameType,
+    gameName: params.gameName,
+    uid: user?.uid || "GUEST",
+    displayName: user?.displayName || "Guest Player",
+    wager: cleanWager,
+    payout: cleanPayout,
+    multiplier: Number(params.multiplier.toFixed(2)),
+    choice: params.choice,
+    isWin: cleanPayout > 0,
+    outcomeHash: params.outcomeHash,
+    createdAt: new Date().toISOString(),
+  };
+
+  saveZayranStore({
+    ...store,
+    games: store.games.map((g) =>
+      g.type === params.gameType
+        ? {
+            ...g,
+            roundsPlayed: g.roundsPlayed + 1,
+            totalWagered: Number((g.totalWagered + cleanWager).toFixed(2)),
+            totalPayout: Number((g.totalPayout + cleanPayout).toFixed(2)),
+          }
+        : g
+    ),
+    gameHistory: [record, ...store.gameHistory.slice(0, 79)],
+  });
+
+  return record;
 }
 
 export function getSessionUser(): ZayranUser | null {

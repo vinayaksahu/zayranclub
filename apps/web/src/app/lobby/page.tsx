@@ -2,10 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Gamepad2, Dices, Rocket, Spade, Bomb, Trophy } from "lucide-react";
+import { Gamepad2, Dices, Rocket, Spade, Bomb, Trophy, Plane, Footprints, Zap, Building2 } from "lucide-react";
 import { INITIAL_GAMES, ManagedGame, loadZayranStore } from "@/lib/zayran-store";
 
 function iconFor(type: string) {
+  if (type === "AVIATOR") return Plane;
+  if (type === "CHICKEN_ROAD") return Footprints;
+  if (type === "LUCKY_JET") return Zap;
+  if (type === "TOWER_RUSH") return Building2;
   if (type === "CRASH") return Rocket;
   if (type === "ANDAR_BAHAR") return Spade;
   if (type === "MINES") return Bomb;

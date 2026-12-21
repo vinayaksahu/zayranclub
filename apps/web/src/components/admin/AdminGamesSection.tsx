@@ -14,6 +14,10 @@ import {
   Spade,
   Bomb,
   Trophy,
+  Plane,
+  Footprints,
+  Zap,
+  Building2,
 } from "lucide-react";
 import { GameType, ManagedGame, ZayranStoreState } from "@/lib/zayran-store";
 
@@ -24,6 +28,10 @@ interface AdminGamesSectionProps {
 }
 
 function getGameIcon(type: GameType) {
+  if (type === "AVIATOR") return Plane;
+  if (type === "CHICKEN_ROAD") return Footprints;
+  if (type === "LUCKY_JET") return Zap;
+  if (type === "TOWER_RUSH") return Building2;
   if (type === "CRASH") return Rocket;
   if (type === "ANDAR_BAHAR") return Spade;
   if (type === "MINES") return Bomb;
@@ -254,6 +262,10 @@ export function AdminGamesSection({
               className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
             >
               <option value="ALL">All Games</option>
+              <option value="AVIATOR">Aviator Flight</option>
+              <option value="CHICKEN_ROAD">Chicken Road</option>
+              <option value="LUCKY_JET">Lucky Jet</option>
+              <option value="TOWER_RUSH">Tower Rush</option>
               <option value="BIG_SMALL">Royal Big Small (Win Go)</option>
               <option value="CRASH">Royal Ascent Crash</option>
               <option value="ANDAR_BAHAR">Dubai Andar Bahar</option>
@@ -663,6 +675,10 @@ export function AdminGamesSection({
                     onChange={(e) => setNewSlug(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
                   >
+                    <option value="aviator">Aviator Flight</option>
+                    <option value="chicken-road">Chicken Road</option>
+                    <option value="lucky-jet">Lucky Jet</option>
+                    <option value="tower-rush">Tower Rush</option>
                     <option value="rummy">Rummy Arena</option>
                     <option value="big-small">Big Small / WinGo</option>
                     <option value="crash">Crash Arena</option>

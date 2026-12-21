@@ -11,6 +11,10 @@ import {
   GameType,
 } from "@/lib/zayran-store";
 import { WinGoArena } from "@/components/WinGoArena";
+import { AviatorArena } from "@/components/games/AviatorArena";
+import { ChickenRoadArena } from "@/components/games/ChickenRoadArena";
+import { LuckyJetArena } from "@/components/games/LuckyJetArena";
+import { TowerRushArena } from "@/components/games/TowerRushArena";
 
 export default function GameArenaPage() {
   const params = useParams<{ slug: string }>();
@@ -23,6 +27,10 @@ export default function GameArenaPage() {
       </Suspense>
     );
   }
+  if (slug === "aviator") return <AviatorArena />;
+  if (slug === "chicken-road") return <ChickenRoadArena />;
+  if (slug === "lucky-jet") return <LuckyJetArena />;
+  if (slug === "tower-rush") return <TowerRushArena />;
 
   return <SecondaryGamesArena slug={slug} />;
 }

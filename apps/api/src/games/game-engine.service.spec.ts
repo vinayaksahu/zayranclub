@@ -58,4 +58,31 @@ describe('GameEngineService', () => {
     expect(['PLAYER', 'DEALER']).toContain(res.winner);
     expect(res.outcomeHash).toHaveLength(64);
   });
+
+  it('ChickenRoad generates increasing multipliers and valid trap lane bounds', () => {
+    const run = service.generateChickenRoadRun('MEDIUM', 97);
+    expect(run.lanes).toBe(22);
+    expect(run.multipliers).toHaveLength(22);
+    expect(run.multipliers[0]).toBeGreaterThan(1);
+    expect(run.multipliers[run.multipliers.length - 1]).toBeGreaterThan(run.multipliers[0]);
+    if (run.trapLane !== null) {
+      expect(run.trapLane).toBeGreaterThanOrEqual(1);
+      expect(run.trapLane).toBeLessThanOrEqual(run.lanes);
+    }
+    expect(run.outcomeHash).toHaveLength(64);
+  });
+
+  it('TowerRush generates monotonic floor multipliers with perfect bonus', () => {
+    const base = service.calculateTowerRushMultiplier(5, 0, 97);
+    const boosted = service.calculateTowerRushMultiplier(5, 3, 97);
+    expect(base).toBeGreaterThan(1);
+    expect(boosted).toBeGreaterThan(base);
+    const run = service.generateTowerRushRun(20, 20);
+    expect(run.maxFloors).toBe(20);
+    run.bonusFloors.forEach((f) => {
+      expect(f).toBeGreaterThanOrEqual(3);
+      expect(f).toBeLessThanOrEqual(20);
+    });
+    expect(run.outcomeHash).toHaveLength(64);
+  });
 });

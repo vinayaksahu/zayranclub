@@ -37,24 +37,24 @@ const HOME_GRID_TILES = [
   { name: "Lottery", href: "/games/big-small" },
   { name: "WinGo 1Min", href: "/games/big-small?mode=1" },
   { name: "K3", href: "/games/big-small?mode=3" },
-  { name: "Dragon Tiger", href: "/games/andar-bahar" },
-  { name: "7up Down", href: "/games/big-small?mode=5" },
-  { name: "5D Lotre", href: "/games/big-small" },
-  { name: "Aviator", href: "/games/crash" },
+  { name: "Chicken Road", href: "/games/chicken-road" },
+  { name: "Lucky Jet", href: "/games/lucky-jet" },
+  { name: "Tower Rush", href: "/games/tower-rush" },
+  { name: "Aviator", href: "/games/aviator" },
   { name: "Vault Mines", href: "/games/mines" },
-  { name: "Crypto trade", href: "/games/crash" },
+  { name: "Royal Crash", href: "/games/crash" },
   { name: "Royal Rummy", href: "/games/rummy" },
   { name: "Car Roulette", href: "/lobby" },
   { name: "Andar Bahar", href: "/games/andar-bahar" },
 ];
 
 const POPULAR_GAMES = [
-  { name: "Win Go 30s", slug: "big-small", odds: 97.6, grad: "from-[#f59e0b] to-[#b45309]" },
-  { name: "Aviator Crash", slug: "crash", odds: 97.0, grad: "from-[#ef4444] to-[#991b1b]" },
-  { name: "Vault Mines", slug: "mines", odds: 96.8, grad: "from-[#6366f1] to-[#3730a3]" },
-  { name: "Andar Bahar", slug: "andar-bahar", odds: 96.5, grad: "from-[#ec4899] to-[#9d174d]" },
-  { name: "Royal Rummy", slug: "rummy", odds: 96.0, grad: "from-[#10b981] to-[#065f46]" },
-  { name: "K3 Lotre", slug: "big-small?mode=3", odds: 97.2, grad: "from-[#0ea5e9] to-[#1e40af]" },
+  { name: "Aviator", slug: "aviator", tag: "Crash", odds: 97.0, grad: "from-[#e50539] to-[#7f1d1d]" },
+  { name: "Chicken Road", slug: "chicken-road", tag: "Arcade", odds: 97.0, grad: "from-[#f59e0b] to-[#b45309]" },
+  { name: "Lucky Jet", slug: "lucky-jet", tag: "Crash", odds: 97.0, grad: "from-[#8b5cf6] to-[#4c1d95]" },
+  { name: "Tower Rush", slug: "tower-rush", tag: "Arcade", odds: 97.0, grad: "from-[#0ea5e9] to-[#1e3a8a]" },
+  { name: "Win Go 30s", slug: "big-small", tag: "WinGo", odds: 97.6, grad: "from-[#f97316] to-[#9a3412]" },
+  { name: "Vault Mines", slug: "mines", tag: "Mines", odds: 96.8, grad: "from-[#6366f1] to-[#3730a3]" },
 ];
 
 const WINNERS = [
@@ -250,7 +250,7 @@ export default function HomePage() {
             href="/lobby"
             className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#2e2e2e] text-slate-300 border border-white/10"
           >
-            All 6 &gt;
+            All &gt;
           </Link>
         </div>
 
@@ -261,7 +261,7 @@ export default function HomePage() {
                 className={`h-24 rounded-xl p-2 bg-gradient-to-br ${g.grad} border border-[#ff9801]/60 shadow flex flex-col justify-between`}
               >
                 <span className="self-end text-[9px] bg-black/35 px-1.5 py-0.5 rounded-full font-bold">
-                  WinGo
+                  {g.tag}
                 </span>
                 <span className="text-xs font-extrabold leading-tight drop-shadow">{g.name}</span>
               </div>

@@ -18,7 +18,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isAdminPage = pathname.startsWith("/admin");
-  const isWinGoPage = pathname === "/games/big-small";
+  const isCustomArena =
+    pathname === "/games/big-small" ||
+    pathname === "/games/aviator" ||
+    pathname === "/games/chicken-road" ||
+    pathname === "/games/lucky-jet" ||
+    pathname === "/games/tower-rush";
   const isGamePage = pathname.startsWith("/games/");
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -40,10 +45,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <div className="min-h-screen w-full bg-[#f4f6fb] text-[#1e2637]">{children}</div>;
   }
 
-  if (isWinGoPage) {
+  if (isCustomArena) {
     return (
       <div className="min-h-screen bg-[#8a8f9e] text-white flex justify-center">
-        <div className="w-full max-w-[430px] min-h-screen bg-[#292929] flex flex-col relative shadow-2xl">
+        <div className="w-full max-w-[430px] min-h-screen bg-[#15151a] flex flex-col relative shadow-2xl">
           {children}
         </div>
       </div>

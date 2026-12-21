@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
-import { GameEngineService } from './game-engine.service';
+import { ChickenRoadDifficulty, GameEngineService } from './game-engine.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Controller('games')
@@ -62,6 +62,40 @@ export class GamesController {
       sessionId: board.outcomeHash.slice(0, 16),
       outcomeHash: board.outcomeHash,
       mineCount: body.mineCount,
+    };
+  }
+
+  @Post('crash/round')
+  startCrashRound() {
+    const round = this.engine.generateCrashPoint();
+    return {
+      sessionId: round.outcomeHash.slice(0, 16),
+      outcomeHash: round.outcomeHash,
+    };
+  }
+
+  @Post('chicken-road/start')
+  startChickenRoad(@Body() body: { difficulty?: ChickenRoadDifficulty; rtp?: number }) {
+    const difficulty = body?.difficulty || 'EASY';
+    const run = this.engine.generateChickenRoadRun(difficulty, Number(body?.rtp) || 97);
+    // Never expose trap lane ahead of time
+    return {
+      sessionId: run.outcomeHash.slice(0, 16),
+      outcomeHash: run.outcomeHash,
+      difficulty: run.difficulty,
+      lanes: run.lanes,
+      multipliers: run.multipliers,
+    };
+  }
+
+  @Post('tower-rush/start')
+  startTowerRush(@Body() body: { maxFloors?: number }) {
+    const run = this.engine.generateTowerRushRun(Number(body?.maxFloors) || 25);
+    return {
+      sessionId: run.outcomeHash.slice(0, 16),
+      outcomeHash: run.outcomeHash,
+      maxFloors: run.maxFloors,
+      bonusFloors: run.bonusFloors,
     };
   }
 }
