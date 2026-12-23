@@ -3,13 +3,13 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "ZayranClub | Dubai Royal Gaming",
+  title: "ZayranClub | Welcome to Zayran Games",
   description: "Premium virtual-credit gaming platform",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body>
         <AppShell>{children}</AppShell>
       </body>

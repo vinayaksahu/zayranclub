@@ -2,7 +2,26 @@
 @source "../src";
 
 :root {
-  --bg-outer: #8a8f9e;
+  --main-color: #f95959;
+  --main-gradient-color: linear-gradient(90deg, #f95959 0%, #ff9a8e 100%);
+  --main-gradient-color2: linear-gradient(180deg, #f95959 0%, #ff9a8e 100%);
+  --button-dis-color: linear-gradient(90deg, #cccedc 15.38%, #cdcfdd 98.73%);
+  --pop-bg-color: linear-gradient(180deg, #ff6c6b 0%, #ff4a4a 68.59%);
+  --bg-color-l1: #f7f8ff;
+  --bg-color-l2: #ffffff;
+  --bg-color-l3: #f6f6f6;
+  --bg-outer: #9195a3;
+  --divider-color: #e1e1e1;
+  --text-color-l1: #1e2637;
+  --text-color-l2: #768096;
+  --text-color-l3: #b6bcc8;
+  --norm-red-color: #fb5b5b;
+  --norm-green-color: #18b660;
+  --norm-secondary-color: #feaa57;
+  --norm-purple-color: #c86eff;
+  --norm-blue-color: #6ea8f4;
+
+  /* Legacy vars kept for game arenas */
   --bg-app: #1f1f1f;
   --bg-wingo: #292929;
   --bg-wingo-card: #3a3a3a;
@@ -18,12 +37,13 @@
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--bg-outer);
-  color: #ffffff;
-  font-family: "Roboto", "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--text-color-l1);
+  font-family: "Roboto", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .tabular-nums {
@@ -34,8 +54,16 @@ body {
   background: linear-gradient(90deg, #f95959 0%, #ff9a8e 100%);
 }
 
+.daman-gradient-v {
+  background: linear-gradient(180deg, #f95959 0%, #ff9a8e 100%);
+}
+
 .daman-header-gradient {
-  background: linear-gradient(180deg, #f95959 0%, #ff8278 100%);
+  background: linear-gradient(90deg, #f95959 0%, #ff9a8e 100%);
+}
+
+.daman-btn-disabled {
+  background: linear-gradient(90deg, #cccedc 15.38%, #cdcfdd 98.73%);
 }
 
 .zanthium-orange-gradient {
@@ -66,7 +94,7 @@ body {
 .animate-wingo-marquee {
   display: inline-flex;
   white-space: nowrap;
-  animation: wingoMarquee 16s linear infinite;
+  animation: wingoMarquee 22s linear infinite;
 }
 
 @keyframes popupZoomIn {
@@ -95,6 +123,34 @@ body {
 
 .animate-sheet-up {
   animation: sheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes flickerDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.animate-flicker-dot {
+  animation: flickerDot 1.3s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 9s linear infinite;
 }
 
 .no-scrollbar {
