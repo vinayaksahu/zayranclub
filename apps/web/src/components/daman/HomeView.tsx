@@ -207,7 +207,6 @@ export function HomeView() {
   const [announcementText, setAnnouncementText] = useState(NOTICES[0]);
   const [showStickyTabs, setShowStickyTabs] = useState(false);
   const [activeCategory, setActiveCategory] = useState<CategoryId>("popular");
-  const [showPwaPill, setShowPwaPill] = useState(true);
   const [lang, setLang] = useState<"en" | "hi">("en");
   const [langOpen, setLangOpen] = useState(false);
   const [infoModal, setInfoModal] = useState<null | "guide" | "about" | "support" | "download">(null);
@@ -1014,34 +1013,6 @@ export function HomeView() {
           })}
         </section>
       </div>
-
-      {/* Floating "Add to Desktop" Pill (exact match to uploaded Image 2 & 4) */}
-      {showPwaPill && (
-        <div className="fixed bottom-[86px] left-1/2 -translate-x-1/2 z-[140] flex items-center">
-          <div className="h-[41px] pl-3 pr-2 rounded-full daman-gradient shadow-[0_6px_16px_rgba(249,89,89,0.38)] flex items-center gap-2 text-white">
-            <img
-              src="/daman/ui/pwa-icon.ico"
-              alt=""
-              className="w-[25px] h-[25px] rounded-md bg-white p-0.5 object-contain shrink-0"
-            />
-            <button
-              type="button"
-              onClick={() => setInfoModal("download")}
-              className="text-[12.5px] font-bold whitespace-nowrap pr-1"
-            >
-              Add to Desktop
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowPwaPill(false)}
-              className="w-5 h-5 flex items-center justify-center opacity-85 hover:opacity-100"
-              aria-label="Close Add to Desktop"
-            >
-              <img src="/daman/ui/pwa-close.svg" alt="" className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Right-side Floating Circles Stack (outside app column on desktop like Image 4, compact support on narrow mobile) */}
       <div className="hidden min-[540px]:flex fixed bottom-6 right-5 z-[135] flex-col items-center gap-2">
