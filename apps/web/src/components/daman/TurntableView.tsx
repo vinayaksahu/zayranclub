@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, HelpCircle, ScrollText, X } from "lucide-react";
 import { getSessionUser, loadZayranStore, saveZayranStore } from "@/lib/zayran-store";
@@ -24,11 +24,29 @@ export function TurntableView() {
   const [spinsLeft, setSpinsLeft] = useState(3);
   const [winNotice, setWinNotice] = useState("");
   const [showRules, setShowRules] = useState(false);
+  const [countdownText, setCountdownText] = useState("23:59:59");
+  const recordRef = useRef<HTMLDivElement | null>(null);
   const [records, setRecords] = useState<{ user: string; prize: string; time: string }[]>([
     { user: "Mem***412", prize: "Cash everyday • ₹500.00", time: "2m ago" },
     { user: "Mem***908", prize: "Choose your reward • ₹50.00", time: "6m ago" },
     { user: "Mem***217", prize: "Cash everyday • ₹100.00", time: "11m ago" },
   ]);
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999);
+      const diff = Math.max(0, Math.floor((end.getTime() - now.getTime()) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, "0");
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+      const s = String(diff % 60).padStart(2, "0");
+      setCountdownText(`${h}:${m}:${s}`);
+    };
+    updateClock();
+    const t = setInterval(updateClock, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const remaining = Math.max(0, 500 - amountEarned);
 
@@ -100,12 +118,21 @@ export function TurntableView() {
           >
             <HelpCircle className="w-5 h-5" />
           </button>
-          <ScrollText className="w-5 h-5 opacity-90" />
+          <button
+            type="button"
+            onClick={() => recordRef.current?.scrollIntoView({ behavior: "smooth" })}
+            className="w-7 h-7 flex items-center justify-center active:scale-95 transition"
+            aria-label="Records"
+          >
+            <ScrollText className="w-5 h-5 opacity-90" />
+          </button>
         </div>
       </header>
 
       <div className="px-4 pt-4 text-center space-y-3">
-        <div className="text-[13px] font-medium text-white/95">My Amount (00:00:00)</div>
+        <div className="text-[13px] font-medium text-white/95 tabular-nums">
+          My Amount ({countdownText})
+        </div>
         <div
           className="text-[42px] font-black leading-none tabular-nums"
           style={{
@@ -203,7 +230,7 @@ export function TurntableView() {
         </button>
 
         {/* Record List */}
-        <div className="bg-white/15 backdrop-blur-sm rounded-[14px] p-3.5 text-left space-y-2 mt-4">
+        <div ref={recordRef} className="bg-white/15 backdrop-blur-sm rounded-[14px] p-3.5 text-left space-y-2 mt-4">
           <div className="text-[14px] font-bold text-[#fffa7b]">Record</div>
           <div className="space-y-1.5">
             {records.map((r, i) => (
