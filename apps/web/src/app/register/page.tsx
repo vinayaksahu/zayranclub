@@ -353,7 +353,7 @@ export default function RegisterPage() {
             </button>
             <span className="text-[#768096]">
               I have read and agree{" "}
-              <Link href="/privacy-agreement" className="text-[#fb5b5b] font-medium">
+              <Link href="/main/About/AboutDetail" className="text-[#fb5b5b] font-medium">
                 【Privacy Agreement】
               </Link>
             </span>

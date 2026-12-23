@@ -24,11 +24,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/register" ||
+    pathname === "/rpwd" ||
     pathname === "/activity" ||
     pathname === "/rewards" ||
     pathname === "/promotion" ||
     pathname === "/referrals" ||
     pathname === "/main" ||
+    pathname === "/main/About" ||
+    pathname === "/main/About/AboutDetail" ||
+    pathname === "/home/AllGames" ||
     pathname === "/profile" ||
     pathname === "/turntable";
 

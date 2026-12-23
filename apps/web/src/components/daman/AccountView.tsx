@@ -55,6 +55,7 @@ export function AccountView() {
   const [langOpen, setLangOpen] = useState(false);
   const [historyModal, setHistoryModal] = useState<HistoryKind>(null);
   const [serviceModal, setServiceModal] = useState<ServiceModalKind>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
   const [ticketNotice, setTicketNotice] = useState("");
@@ -102,10 +103,17 @@ export function AccountView() {
     setTimeout(() => setCopiedUid(false), 1600);
   };
 
-  const handleLogout = () => {
-    if (user) {
-      setSessionUser(null);
+  const handleLogoutClick = () => {
+    if (!user) {
+      router.push("/login");
+      return;
     }
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
+    setShowLogoutConfirm(false);
+    setSessionUser(null);
     router.push("/login");
   };
 
@@ -389,7 +397,7 @@ export function AccountView() {
               { label: "Announcement", icon: Megaphone, onClick: () => window.dispatchEvent(new Event("zayran-open-announcements")) },
               { label: "Customer Service", icon: Headphones, onClick: () => setServiceModal("service") },
               { label: "Beginner's Guide", icon: BookOpen, onClick: () => setServiceModal("guide") },
-              { label: "About us", icon: Info, onClick: () => setServiceModal("about") },
+              { label: "About us", icon: Info, onClick: () => router.push("/main/About") },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -412,13 +420,49 @@ export function AccountView() {
         {/* Outlined Log out / Log in button */}
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={handleLogoutClick}
           className="w-full h-[42px] rounded-full border border-[#f95959] bg-[#f7f8ff] text-[#f95959] text-[15.5px] font-medium flex items-center justify-center gap-2 hover:bg-[#fff1f0] transition"
         >
           <Power className="w-4 h-4" />
           <span>{user ? "Log out" : "Log in"}</span>
         </button>
       </div>
+
+      {/* Logout Confirmation Popup (exact match to reference screenshot) */}
+      {showLogoutConfirm && (
+        <div
+          className="fixed inset-0 z-[520] bg-black/50 flex items-center justify-center p-5"
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <div
+            className="w-full max-w-[330px] bg-white rounded-[18px] px-5 pt-7 pb-6 text-center shadow-2xl animate-popup-zoom"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto w-[72px] h-[72px] rounded-full bg-[#fb5b5b] flex items-center justify-center text-white text-[42px] font-black leading-none shadow-[0_6px_16px_rgba(251,91,91,0.3)]">
+              !
+            </div>
+            <h3 className="mt-5 text-[19px] font-bold text-[#1e2637]">
+              Do you want to log out?
+            </h3>
+            <div className="mt-7 space-y-3">
+              <button
+                type="button"
+                onClick={confirmLogout}
+                className="w-full h-[44px] rounded-full daman-gradient text-white text-[16px] font-medium shadow-[0_4px_12px_rgba(249,89,89,0.28)] active:scale-[0.985] transition"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                className="w-full h-[44px] rounded-full border border-[#f95959] bg-white text-[#f95959] text-[16px] font-medium hover:bg-[#fff4f3] active:scale-[0.985] transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* History Modal */}
       {historyModal && (

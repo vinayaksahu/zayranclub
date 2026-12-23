@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, Check, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Check } from "lucide-react";
 import { authenticateCredentials, isAdminRole } from "@/lib/zayran-store";
 import { BrandLogo } from "@/components/daman/BrandLogo";
 import { EmailGlyph, LockGlyph, PhoneGlyph, UkFlag, IndiaFlag } from "@/components/daman/DamanIcons";
 import { LanguageModal } from "@/components/daman/LanguageModal";
+import { SlideCaptchaModal } from "@/components/daman/SlideCaptchaModal";
 
 const COUNTRY_CODES = [
   { code: "+91", name: "India" },
@@ -43,7 +44,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [showCaptcha, setShowCaptcha] = useState(false);
   const [lang, setLang] = useState<"en" | "hi">("en");
   const [langOpen, setLangOpen] = useState(false);
 
@@ -66,10 +67,15 @@ export default function LoginPage() {
   const identifier = mode === "phone" ? phone.trim() : email.trim();
   const canSubmit = identifier.length > 0 && password.length > 0 && !loading;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
     setError("");
+    setShowCaptcha(true);
+  };
+
+  const handleCaptchaVerified = async () => {
+    setShowCaptcha(false);
     setLoading(true);
     const res = await authenticateCredentials(identifier, password);
     setLoading(false);
@@ -295,13 +301,12 @@ export default function LoginPage() {
             <span>Remember password</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowForgotModal(true)}
+          <Link
+            href="/rpwd"
             className="text-[12.8px] text-[#f95959] font-medium"
           >
             Forgot password?
-          </button>
+          </Link>
         </div>
 
         {error && (
@@ -333,42 +338,12 @@ export default function LoginPage() {
         </div>
       </form>
 
-      {/* Forgot Password Modal */}
-      {showForgotModal && (
-        <div
-          className="fixed inset-0 z-[500] bg-black/50 flex items-center justify-center p-5"
-          onClick={() => setShowForgotModal(false)}
-        >
-          <div
-            className="w-full max-w-[330px] bg-white rounded-[14px] overflow-hidden shadow-2xl animate-popup-zoom"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="daman-gradient px-4 py-3 flex items-center justify-between text-white">
-              <span className="text-[15px] font-bold">Password Recovery</span>
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(false)}
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-5 text-center space-y-4">
-              <p className="text-[13px] text-[#768096] leading-relaxed">
-                For account security, please contact our 24/7 Customer Service team to verify your
-                identity and reset your login password.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(false)}
-                className="w-[82%] h-[38px] rounded-full daman-gradient text-white text-[14px] font-bold"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Slide Puzzle Captcha Modal (exact match to reference login captcha) */}
+      <SlideCaptchaModal
+        open={showCaptcha}
+        onVerified={handleCaptchaVerified}
+        onClose={() => setShowCaptcha(false)}
+      />
 
       <LanguageModal
         open={langOpen}

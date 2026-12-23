@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   BookOpen,
@@ -14,6 +15,19 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { LanguageModal } from "./LanguageModal";
+import { WinningInfoFeed } from "./WinningInfoFeed";
+import {
+  CASINO_GAMES,
+  DAMAN_CATEGORIES,
+  DamanCategoryId,
+  FISHING_GAMES,
+  LOTTERY_GAMES,
+  ORIGINAL_GAMES,
+  RECOMMENDED_HOME_GAMES,
+  RUMMY_VENDORS,
+  SLOT_VENDORS,
+  SPORT_VENDORS,
+} from "@/lib/daman-games";
 import { loadZayranStore } from "@/lib/zayran-store";
 
 const SLIDE_BANNERS = [
@@ -28,158 +42,9 @@ const SLIDE_BANNERS = [
   { src: "/daman/banners/slide-8.png", alt: "Special Event", href: "/activity" },
 ];
 
-type CategoryId =
-  | "popular"
-  | "lottery"
-  | "casino"
-  | "slots"
-  | "sports"
-  | "rummy"
-  | "fishing"
-  | "original";
-
-const CATEGORIES: {
-  id: CategoryId;
-  label: string;
-  img: string;
-  bg: string;
-  wide?: boolean;
-  labelPos: "bottom" | "top";
-}[] = [
-  {
-    id: "popular",
-    label: "Popular",
-    img: "/daman/categories/popular.png",
-    bg: "/daman/categories/bg-popular.png",
-    wide: true,
-    labelPos: "bottom",
-  },
-  {
-    id: "lottery",
-    label: "Lottery",
-    img: "/daman/categories/lottery.png",
-    bg: "/daman/categories/bg-lottery.png",
-    wide: true,
-    labelPos: "bottom",
-  },
-  {
-    id: "casino",
-    label: "Casino",
-    img: "/daman/categories/casino.png",
-    bg: "/daman/categories/bg-casino.png",
-    labelPos: "top",
-  },
-  {
-    id: "slots",
-    label: "Slots",
-    img: "/daman/categories/slots.png",
-    bg: "/daman/categories/bg-slots.png",
-    labelPos: "top",
-  },
-  {
-    id: "sports",
-    label: "Sports",
-    img: "/daman/categories/sports.png",
-    bg: "/daman/categories/bg-sports.png",
-    labelPos: "top",
-  },
-  {
-    id: "rummy",
-    label: "Rummy",
-    img: "/daman/categories/rummy.png",
-    bg: "/daman/categories/bg-rummy.png",
-    labelPos: "bottom",
-  },
-  {
-    id: "fishing",
-    label: "Fishing",
-    img: "/daman/categories/fishing.png",
-    bg: "/daman/categories/bg-fishing.png",
-    labelPos: "bottom",
-  },
-  {
-    id: "original",
-    label: "Original",
-    img: "/daman/categories/original.png",
-    bg: "/daman/categories/bg-original.png",
-    labelPos: "bottom",
-  },
-];
-
-const RECOMMENDED_GAMES = [
-  { img: "/daman/games/rec-aviator1.jpeg", name: "Aviator", rtp: 97.49, href: "/games/aviator" },
-  { img: "/daman/games/rec-aviator2.png", name: "Aviator Pro", rtp: 96.8, href: "/games/aviator" },
-  { img: "/daman/games/rec-wingo.png", name: "Win Go", rtp: 97.6, href: "/games/big-small" },
-  { img: "/daman/games/rec-124.png", name: "Vortex", rtp: 96.92, href: "/games/tower-rush" },
-  { img: "/daman/games/rec-121.png", name: "Chicken Road", rtp: 97.66, href: "/games/chicken-road" },
-  { img: "/daman/games/rec-jili51.png", name: "Money Coming", rtp: 96.48, href: "/games/lucky-jet" },
-];
-
-const LOTTERY_GAMES = [
-  { img: "/daman/games/lot-wingo.png", name: "Win Go", href: "/games/big-small" },
-  { img: "/daman/games/lot-motorace.png", name: "MotoRace", href: "/games/lucky-jet" },
-  { img: "/daman/games/lot-k3.png", name: "K3", href: "/games/big-small?mode=3" },
-  { img: "/daman/games/lot-5d.png", name: "5D", href: "/games/big-small?mode=5" },
-  { img: "/daman/games/lot-trx.png", name: "Trx Win Go", href: "/games/big-small?mode=1" },
-];
-
-const ORIGINAL_GAMES = [
-  { img: "/daman/games/rec-aviator1.jpeg", name: "Aviator", href: "/games/aviator" },
-  { img: "/daman/games/rec-aviator2.png", name: "Aviator Classic", href: "/games/aviator" },
-  { img: "/daman/games/orig-910.png", name: "Mines", href: "/games/mines" },
-  { img: "/daman/games/rec-124.png", name: "Tower Rush", href: "/games/tower-rush" },
-  { img: "/daman/games/rec-121.png", name: "Chicken Road", href: "/games/chicken-road" },
-  { img: "/daman/games/orig-810.jpg", name: "Lucky Jet", href: "/games/lucky-jet" },
-];
-
-const SLOT_VENDORS = [
-  { img: "/daman/games/slot-1.png", name: "JILI Slots", href: "/lobby" },
-  { img: "/daman/games/slot-2.png", name: "PG Slots", href: "/lobby" },
-  { img: "/daman/games/slot-3.png", name: "CQ9 Slots", href: "/lobby" },
-  { img: "/daman/games/slot-4.png", name: "JDB Slots", href: "/lobby" },
-  { img: "/daman/games/slot-5.png", name: "PP Slots", href: "/lobby" },
-  { img: "/daman/games/slot-6.png", name: "MG Slots", href: "/lobby" },
-];
-
-const SPORT_VENDORS = [
-  { img: "/daman/games/sport-1.png", name: "SABA Sports", href: "/lobby" },
-  { img: "/daman/games/sport-2.png", name: "IM Sports", href: "/lobby" },
-  { img: "/daman/games/sport-3.png", name: "CMD368", href: "/lobby" },
-  { img: "/daman/games/sport-4.png", name: "Wicked Sports", href: "/lobby" },
-  { img: "/daman/games/sport-5.png", name: "9Wickets", href: "/lobby" },
-];
-
-const CASINO_GAMES = [
-  { img: "/daman/games/casino-1.png", name: "Crazy Time", href: "/lobby" },
-  { img: "/daman/games/casino-2.png", name: "Lightning Roulette", href: "/lobby" },
-  { img: "/daman/games/casino-3.png", name: "Roulette", href: "/lobby" },
-  { img: "/daman/games/casino-4.png", name: "Andar Bahar", href: "/games/andar-bahar" },
-  { img: "/daman/games/casino-5.png", name: "AG Live", href: "/lobby" },
-  { img: "/daman/games/casino-6.png", name: "Bac Bo", href: "/lobby" },
-];
-
-const FISHING_GAMES = [
-  { img: "/daman/games/fish-1.png", name: "Jackpot Fishing", href: "/lobby" },
-  { img: "/daman/games/fish-2.png", name: "Happy Fishing", href: "/lobby" },
-  { img: "/daman/games/fish-3.png", name: "Royal Fishing", href: "/lobby" },
-  { img: "/daman/games/fish-4.png", name: "Dragon Fortune", href: "/lobby" },
-  { img: "/daman/games/fish-5.png", name: "Mega Fishing", href: "/lobby" },
-  { img: "/daman/games/fish-6.png", name: "Bombing Fishing", href: "/lobby" },
-];
-
-const RUMMY_VENDORS = [
-  { img: "/daman/games/rummy-1.png", name: "Card Rummy", href: "/games/rummy" },
-  { img: "/daman/games/rummy-2.png", name: "Teen Patti", href: "/games/rummy" },
-  { img: "/daman/games/rummy-3.png", name: "Royal Rummy", href: "/games/rummy" },
-];
-
-const WINNING_INFO = [
-  { user: "Mem***FTH", avatar: "/daman/avatars/1.png", thumb: "/daman/games/rec-wingo.png", amount: "₹1,840.00" },
-  { user: "Mem***BKA", avatar: "/daman/avatars/2.png", thumb: "/daman/games/rec-aviator1.jpeg", amount: "₹5,420.00" },
-  { user: "Mem***QZR", avatar: "/daman/avatars/4.png", thumb: "/daman/games/rec-121.png", amount: "₹960.50" },
-  { user: "Mem***MNL", avatar: "/daman/avatars/8.png", thumb: "/daman/games/lot-k3.png", amount: "₹2,350.00" },
-  { user: "Mem***VKP", avatar: "/daman/avatars/10.png", thumb: "/daman/games/casino-4.png", amount: "₹4,110.00" },
-];
+type CategoryId = DamanCategoryId;
+const CATEGORIES = DAMAN_CATEGORIES;
+const RECOMMENDED_GAMES = RECOMMENDED_HOME_GAMES;
 
 const TOP_EARNERS = [
   { rank: 1, name: "Mem***218", avatar: "/daman/avatars/13.png", amount: "₹41,28,940.00" },
@@ -201,6 +66,7 @@ const NOTICES = [
 ];
 
 export function HomeView() {
+  const router = useRouter();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
   const [noticeIdx, setNoticeIdx] = useState(0);
@@ -547,7 +413,7 @@ export function HomeView() {
           }}
           className="pt-2 space-y-2.5"
         >
-          <SectionHeader icon="flame" title="Platform recommendation" count="6" href="/lobby" />
+          <SectionHeader icon="flame" title="Platform recommendation" count="6" href="/home/AllGames?type=popular" />
           <div className="grid grid-cols-3 gap-2">
             {RECOMMENDED_GAMES.map((g, idx) => (
               <Link key={`${g.name}-${idx}`} href={g.href} className="block group">
@@ -562,11 +428,11 @@ export function HomeView() {
                 <div className="mt-1 h-[19px] rounded-[5px] bg-[#e6e6e6] relative overflow-hidden flex items-center justify-between px-1.5 text-[10.5px] font-medium">
                   <div
                     className="absolute inset-y-0 left-0 bg-[#f95959] rounded-[5px]"
-                    style={{ width: `${g.rtp}%` }}
+                    style={{ width: `${g.rtp ?? 97}%` }}
                   />
                   <span className="relative z-10 text-white">RTP</span>
                   <span className="relative z-10 text-white font-semibold tabular-nums">
-                    {g.rtp}%
+                    {g.rtp ?? 97}%
                   </span>
                 </div>
               </Link>
@@ -581,7 +447,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Lottery" count="5" href="/games/big-small" />
+          <SectionHeader title="Lottery" count="5" href="/home/AllGames?type=lottery" />
           <div className="grid grid-cols-3 gap-2">
             {LOTTERY_GAMES.map((g) => (
               <Link
@@ -651,7 +517,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Original" count="114" href="/lobby" />
+          <SectionHeader title="Original" count="114" href="/home/AllGames?type=original" />
           <div className="grid grid-cols-3 gap-2">
             {ORIGINAL_GAMES.map((g, idx) => (
               <Link
@@ -677,7 +543,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Slots" count="10" href="/lobby" />
+          <SectionHeader title="Slots" count="10" href="/home/AllGames?type=slots" />
           <div className="grid grid-cols-3 gap-2">
             {SLOT_VENDORS.map((g) => (
               <Link
@@ -703,7 +569,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Sports" count="5" href="/lobby" />
+          <SectionHeader title="Sports" count="5" href="/home/AllGames?type=sports" />
           <div className="grid grid-cols-3 gap-2">
             {SPORT_VENDORS.map((g) => (
               <Link
@@ -732,7 +598,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Casino" count="6" href="/lobby" />
+          <SectionHeader title="Casino" count="6" href="/home/AllGames?type=casino" />
           <div className="grid grid-cols-3 gap-2">
             {CASINO_GAMES.map((g) => (
               <Link
@@ -758,7 +624,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Fishing" count="25" href="/lobby" />
+          <SectionHeader title="Fishing" count="25" href="/home/AllGames?type=fishing" />
           <div className="grid grid-cols-3 gap-2">
             {FISHING_GAMES.map((g) => (
               <Link
@@ -784,7 +650,7 @@ export function HomeView() {
           }}
           className="pt-3 space-y-2.5"
         >
-          <SectionHeader title="Rummy" count="3" href="/games/rummy" />
+          <SectionHeader title="Rummy" count="3" href="/home/AllGames?type=rummy" />
           <div className="grid grid-cols-3 gap-2">
             {RUMMY_VENDORS.map((g) => (
               <Link
@@ -806,45 +672,13 @@ export function HomeView() {
           </div>
         </section>
 
-        {/* 12. Winning Information */}
+        {/* 12. Winning Information (smooth live vertical scrolling feed) */}
         <section className="pt-4 space-y-2.5">
           <div className="flex items-center gap-2">
             <span className="w-[4.5px] h-[18px] rounded-full bg-[#f95959]" />
             <h2 className="text-[17px] font-bold text-[#1e2637]">Winning information</h2>
           </div>
-
-          <div className="space-y-2">
-            {WINNING_INFO.map((item, idx) => (
-              <div
-                key={idx}
-                className="h-[64px] bg-white rounded-[8px] px-2.5 flex items-center justify-between gap-2 shadow-[0_1px_5px_rgba(30,38,55,0.04)]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <img
-                    src={item.avatar}
-                    alt=""
-                    className="w-[42px] h-[42px] rounded-full object-cover shrink-0 border border-[#f2f3f8]"
-                  />
-                  <span className="text-[13px] font-medium text-[#1e2637] truncate">
-                    {item.user}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <img
-                    src={item.thumb}
-                    alt=""
-                    className="w-[62px] h-[42px] rounded-[8px] object-cover bg-[#f7f8ff]"
-                  />
-                  <div className="text-right min-w-[92px]">
-                    <div className="text-[13px] font-bold text-[#1e2637] tabular-nums">
-                      Receive {item.amount}
-                    </div>
-                    <div className="text-[10.5px] text-[#768096]">Winning amount</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <WinningInfoFeed />
         </section>
 
         {/* 13. Today's earnings chart */}
@@ -989,7 +823,7 @@ export function HomeView() {
             { icon: Megaphone, label: "Announcement", onClick: openAnnouncements },
             { icon: Headphones, label: "24/7 Customer service", onClick: () => setInfoModal("support") },
             { icon: BookOpen, label: "Beginner's Guide", onClick: () => setInfoModal("guide") },
-            { icon: Info, label: "About us", onClick: () => setInfoModal("about") },
+            { icon: Info, label: "About us", onClick: () => router.push("/main/About") },
             { icon: Download, label: "Download APP", onClick: () => setInfoModal("download") },
           ].map((row) => {
             const Icon = row.icon;
