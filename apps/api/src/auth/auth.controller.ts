@@ -10,8 +10,15 @@ export class AuthController {
   ) {}
 
   @Post('login')
-  async login(@Body() body: { identifier: string; password: string }) {
-    return this.authService.login(body.identifier, body.password);
+  async login(
+    @Body()
+    body: {
+      identifier: string;
+      password: string;
+      portal?: 'SUPER_ROOT' | 'ADMIN' | 'PLAYER';
+    },
+  ) {
+    return this.authService.login(body.identifier, body.password, body.portal);
   }
 
   @Post('register')
@@ -37,7 +44,7 @@ export class AuthController {
     }
     const user = await this.prisma.user.findUnique({
       where: { id: claims.sub },
-      include: { role: true, profile: true, wallet: true, referralCode: true },
+      include: { role: true, profile: true, wallet: true, referralCode: true, team: true },
     });
     if (!user) {
       throw new UnauthorizedException('User not found');
@@ -49,6 +56,10 @@ export class AuthController {
       phone: user.phone,
       role: user.role.name,
       status: user.status,
+      teamId: user.teamId || null,
+      teamCode: user.team?.code || null,
+      teamName: user.team?.name || null,
+      parentAdminId: user.parentAdminId || null,
       displayName: user.profile?.displayName || user.uid,
       vipTier: user.profile?.vipTier || 'VIP0',
       balance: Number(user.wallet?.balance ?? 0),

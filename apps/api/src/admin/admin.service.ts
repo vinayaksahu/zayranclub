@@ -1,4 +1,16 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+export interface AdminActor {
+  sub: string;
+  role: string;
+  teamId?: string | null;
+  teamCode?: string | null;
+}
 import { GameType, Prisma, RequestStatus, UserStatus } from '@prisma/client';
 import * as crypto from 'crypto';
 import { AuthService } from '../auth/auth.service';
@@ -179,7 +191,221 @@ export class AdminService {
     }
   }
 
-  async getDashboardStats() {
+  private isRoot(actor: AdminActor): boolean {
+    return actor.role === 'SUPER_ROOT_ADMIN';
+  }
+
+  private getTeamUserWhere(actor: AdminActor): Prisma.UserWhereInput {
+    if (this.isRoot(actor)) {
+      return { deletedAt: null };
+    }
+    if (!actor.teamId) {
+      throw new ForbiddenException('Account is not assigned to an active team');
+    }
+    return {
+      deletedAt: null,
+      teamId: actor.teamId,
+      role: { name: { not: 'SUPER_ROOT_ADMIN' } },
+    };
+  }
+
+  private assertRoot(actor: AdminActor) {
+    if (!this.isRoot(actor)) {
+      throw new ForbiddenException('Insufficient privileges');
+    }
+  }
+
+  private async assertUserInScope(actor: AdminActor, userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { role: true, profile: true },
+    });
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+    if (!this.isRoot(actor)) {
+      if (user.role.name === 'SUPER_ROOT_ADMIN' || !actor.teamId || user.teamId !== actor.teamId) {
+        throw new NotFoundException('User not found');
+      }
+    }
+    return user;
+  }
+
+  async listTeams(actor: AdminActor) {
+    this.assertRoot(actor);
+    const teams = await this.prisma.adminTeam.findMany({
+      orderBy: { createdAt: 'asc' },
+      include: {
+        users: {
+          where: { deletedAt: null },
+          include: { role: true, profile: true, wallet: true },
+        },
+      },
+    });
+    return teams.map((t) => {
+      const admin = t.users.find((u) => u.role.name === 'ADMIN');
+      const finance = t.users.find((u) => u.role.name === 'FINANCE_ADMIN');
+      const support = t.users.find((u) => u.role.name === 'SUPPORT_ADMIN');
+      const players = t.users.filter((u) => u.role.name === 'PLAYER');
+      const totalBalance = players.reduce((s, p) => s + Number(p.wallet?.balance ?? 0), 0);
+      return {
+        id: t.id,
+        code: t.code,
+        name: t.name,
+        isActive: t.isActive,
+        ownerAdminId: t.ownerAdminId,
+        createdAt: t.createdAt,
+        admin: admin
+          ? { id: admin.id, uid: admin.uid, email: admin.email, displayName: admin.profile?.displayName, status: admin.status }
+          : null,
+        finance: finance
+          ? { id: finance.id, uid: finance.uid, email: finance.email, displayName: finance.profile?.displayName, status: finance.status }
+          : null,
+        support: support
+          ? { id: support.id, uid: support.uid, email: support.email, displayName: support.profile?.displayName, status: support.status }
+          : null,
+        playerCount: players.length,
+        totalPlayerBalance: totalBalance,
+      };
+    });
+  }
+
+  async createTeam(
+    actor: AdminActor,
+    body: {
+      code: string;
+      name: string;
+      adminPassword: string;
+      financePassword?: string;
+      supportPassword?: string;
+    },
+  ) {
+    this.assertRoot(actor);
+    const code = (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    if (!code || code.length < 3) {
+      throw new BadRequestException('Team code must be at least 3 characters (A-Z, 0-9, _)');
+    }
+    if (!body.adminPassword || body.adminPassword.length < 6) {
+      throw new BadRequestException('Admin password must be at least 6 characters');
+    }
+    const existing = await this.prisma.adminTeam.findUnique({ where: { code } });
+    if (existing) {
+      throw new BadRequestException('Team code already exists');
+    }
+
+    const slug = code.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const finPw = body.financePassword?.trim() || body.adminPassword;
+    const supPw = body.supportPassword?.trim() || body.adminPassword;
+
+    const [adminRole, finRole, supRole] = await Promise.all([
+      this.prisma.role.upsert({ where: { name: 'ADMIN' }, update: {}, create: { name: 'ADMIN' } }),
+      this.prisma.role.upsert({ where: { name: 'FINANCE_ADMIN' }, update: {}, create: { name: 'FINANCE_ADMIN' } }),
+      this.prisma.role.upsert({ where: { name: 'SUPPORT_ADMIN' }, update: {}, create: { name: 'SUPPORT_ADMIN' } }),
+    ]);
+
+    const team = await this.prisma.adminTeam.create({
+      data: {
+        code,
+        name: body.name?.trim() || code,
+        isActive: true,
+      },
+    });
+
+    const [adminHash, finHash, supHash] = await Promise.all([
+      this.authService.hashPassword(body.adminPassword),
+      this.authService.hashPassword(finPw),
+      this.authService.hashPassword(supPw),
+    ]);
+
+    const adminUser = await this.prisma.user.create({
+      data: {
+        uid: code,
+        email: `${slug}.admin@zayran.club`,
+        passwordHash: adminHash,
+        roleId: adminRole.id,
+        teamId: team.id,
+        status: 'ACTIVE',
+        twoFactorEnabled: true,
+        profile: { create: { displayName: `${body.name || code} Admin`, vipTier: 'VIP5', country: 'AE' } },
+        wallet: { create: { balance: 100000, locked: 0 } },
+        referralCode: { create: { code: `REF_${code}` } },
+      },
+    });
+
+    const finUser = await this.prisma.user.create({
+      data: {
+        uid: `FIN_${code}`,
+        email: `${slug}.finance@zayran.club`,
+        passwordHash: finHash,
+        roleId: finRole.id,
+        teamId: team.id,
+        parentAdminId: adminUser.id,
+        status: 'ACTIVE',
+        twoFactorEnabled: true,
+        profile: { create: { displayName: `${body.name || code} Finance`, vipTier: 'VIP4', country: 'AE' } },
+        wallet: { create: { balance: 25000, locked: 0 } },
+      },
+    });
+
+    const supUser = await this.prisma.user.create({
+      data: {
+        uid: `SUP_${code}`,
+        email: `${slug}.support@zayran.club`,
+        passwordHash: supHash,
+        roleId: supRole.id,
+        teamId: team.id,
+        parentAdminId: adminUser.id,
+        status: 'ACTIVE',
+        twoFactorEnabled: true,
+        profile: { create: { displayName: `${body.name || code} Support`, vipTier: 'VIP3', country: 'AE' } },
+        wallet: { create: { balance: 10000, locked: 0 } },
+      },
+    });
+
+    await this.prisma.adminTeam.update({
+      where: { id: team.id },
+      data: { ownerAdminId: adminUser.id },
+    });
+
+    await this.writeLog(actor.sub, 'TEAM_CREATED', team.id, {
+      code: team.code,
+      adminUid: adminUser.uid,
+      financeUid: finUser.uid,
+      supportUid: supUser.uid,
+    });
+
+    return {
+      team: { id: team.id, code: team.code, name: team.name, isActive: team.isActive },
+      credentials: {
+        admin: { uid: adminUser.uid, email: adminUser.email, password: body.adminPassword },
+        finance: { uid: finUser.uid, email: finUser.email, password: finPw },
+        support: { uid: supUser.uid, email: supUser.email, password: supPw },
+      },
+    };
+  }
+
+  async updateTeam(actor: AdminActor, id: string, body: { name?: string; isActive?: boolean }) {
+    this.assertRoot(actor);
+    const updated = await this.prisma.adminTeam.update({
+      where: { id },
+      data: {
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+      },
+    });
+    await this.writeLog(actor.sub, 'TEAM_UPDATED', id, body);
+    return updated;
+  }
+
+  async getDashboardStats(actor: AdminActor) {
+    const userWhere = this.getTeamUserWhere(actor);
+    const scopedUserFilter = this.isRoot(actor)
+      ? {}
+      : { user: { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } } };
+    const scopedAdminLogFilter = this.isRoot(actor)
+      ? {}
+      : { admin: { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } } };
+
     const [
       totalUsers,
       activeUsers,
@@ -197,50 +423,57 @@ export class AdminService {
       recentDeposits,
       recentWithdrawals,
     ] = await Promise.all([
-      this.prisma.user.count({ where: { deletedAt: null } }),
-      this.prisma.user.count({ where: { deletedAt: null, status: 'ACTIVE' } }),
-      this.prisma.user.count({ where: { deletedAt: null, status: 'SUSPENDED' } }),
-      this.prisma.user.count({ where: { deletedAt: null, status: 'BANNED' } }),
-      this.prisma.virtualWallet.aggregate({ _sum: { balance: true } }),
+      this.prisma.user.count({ where: userWhere }),
+      this.prisma.user.count({ where: { ...userWhere, status: 'ACTIVE' } }),
+      this.prisma.user.count({ where: { ...userWhere, status: 'SUSPENDED' } }),
+      this.prisma.user.count({ where: { ...userWhere, status: 'BANNED' } }),
+      this.prisma.virtualWallet.aggregate({
+        where: this.isRoot(actor)
+          ? {}
+          : { user: { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } } },
+        _sum: { balance: true },
+      }),
       this.prisma.depositRequest.aggregate({
-        where: { status: 'PENDING' },
+        where: { status: 'PENDING', ...scopedUserFilter },
         _count: { _all: true },
         _sum: { amount: true },
       }),
       this.prisma.depositRequest.aggregate({
-        where: { status: { in: ['APPROVED', 'COMPLETED'] } },
+        where: { status: { in: ['APPROVED', 'COMPLETED'] }, ...scopedUserFilter },
         _count: { _all: true },
         _sum: { amount: true },
       }),
       this.prisma.withdrawalRequest.aggregate({
-        where: { status: 'PENDING' },
+        where: { status: 'PENDING', ...scopedUserFilter },
         _count: { _all: true },
         _sum: { amount: true },
       }),
       this.prisma.withdrawalRequest.aggregate({
-        where: { status: { in: ['APPROVED', 'COMPLETED'] } },
+        where: { status: { in: ['APPROVED', 'COMPLETED'] }, ...scopedUserFilter },
         _count: { _all: true },
         _sum: { amount: true },
       }),
       this.prisma.gameRound.count(),
       this.prisma.gameResult.aggregate({
+        where: scopedUserFilter,
         _sum: { wager: true, payout: true },
         _count: { _all: true },
       }),
       this.prisma.game.findMany({ orderBy: { createdAt: 'asc' } }),
       this.prisma.adminLog.findMany({
+        where: scopedAdminLogFilter,
         take: 8,
         orderBy: { createdAt: 'desc' },
         include: { admin: { select: { uid: true, email: true, profile: { select: { displayName: true } } } } },
       }),
       this.prisma.depositRequest.findMany({
-        where: { status: 'PENDING' },
+        where: { status: 'PENDING', ...scopedUserFilter },
         take: 5,
         orderBy: { createdAt: 'desc' },
         include: { user: { select: { uid: true, phone: true, profile: { select: { displayName: true } } } } },
       }),
       this.prisma.withdrawalRequest.findMany({
-        where: { status: 'PENDING' },
+        where: { status: 'PENDING', ...scopedUserFilter },
         take: 5,
         orderBy: { createdAt: 'desc' },
         include: { user: { select: { uid: true, phone: true, profile: { select: { displayName: true } } } } },
@@ -271,7 +504,9 @@ export class AdminService {
       grossGamingRevenue: Number((totalWager - totalPayout).toFixed(2)),
       activeGamesCount: games.filter((g) => g.isActive).length,
       totalGamesCount: games.length,
-      roles: ['SUPER_ADMIN', 'ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN'],
+      roles: this.isRoot(actor)
+        ? ['SUPER_ROOT_ADMIN', 'ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN']
+        : ['ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN'],
       recentLogs: recentLogs.map((l) => ({
         id: l.id,
         action: l.action,
@@ -304,12 +539,15 @@ export class AdminService {
     };
   }
 
-  async listUsers(query?: { search?: string; status?: string; role?: string }) {
-    const where: Prisma.UserWhereInput = { deletedAt: null };
+  async listUsers(actor: AdminActor, query?: { search?: string; status?: string; role?: string }) {
+    const where: Prisma.UserWhereInput = { ...this.getTeamUserWhere(actor) };
     if (query?.status && query.status !== 'ALL') {
       where.status = query.status as UserStatus;
     }
     if (query?.role && query.role !== 'ALL') {
+      if (!this.isRoot(actor) && query.role === 'SUPER_ROOT_ADMIN') {
+        return [];
+      }
       where.role = { name: query.role };
     }
     if (query?.search?.trim()) {
@@ -330,6 +568,7 @@ export class AdminService {
         profile: true,
         wallet: true,
         referralCode: true,
+        team: { select: { id: true, code: true, name: true } },
         _count: {
           select: {
             gameResults: true,
@@ -348,6 +587,10 @@ export class AdminService {
       phone: u.phone,
       status: u.status,
       role: u.role.name,
+      teamId: u.teamId || null,
+      teamCode: u.team?.code || null,
+      teamName: u.team?.name || null,
+      parentAdminId: u.parentAdminId || null,
       twoFactorEnabled: u.twoFactorEnabled,
       displayName: u.profile?.displayName || u.uid || 'Member',
       vipTier: u.profile?.vipTier || 'VIP0',
@@ -362,7 +605,7 @@ export class AdminService {
   }
 
   async createUser(
-    adminId: string,
+    actor: AdminActor,
     body: {
       uid?: string;
       phone?: string;
@@ -374,6 +617,7 @@ export class AdminService {
       country?: string;
       initialBalance?: number;
       status?: UserStatus;
+      teamId?: string;
     },
   ) {
     if (!body.password || body.password.length < 6) {
@@ -384,12 +628,16 @@ export class AdminService {
     }
 
     const roleName = body.role || 'PLAYER';
+    if (!this.isRoot(actor) && !['PLAYER', 'FINANCE_ADMIN', 'SUPPORT_ADMIN'].includes(roleName)) {
+      throw new ForbiddenException('Cannot assign this role');
+    }
     const role = await this.prisma.role.upsert({
       where: { name: roleName },
       update: {},
       create: { name: roleName, description: `${roleName} role` },
     });
 
+    const targetTeamId = this.isRoot(actor) ? body.teamId || null : actor.teamId || null;
     const count = await this.prisma.user.count();
     const uid = body.uid?.trim() || `ZC${1001 + count}`;
     const passwordHash = await this.authService.hashPassword(body.password);
@@ -403,6 +651,8 @@ export class AdminService {
         passwordHash,
         status: body.status || 'ACTIVE',
         roleId: role.id,
+        teamId: targetTeamId,
+        parentAdminId: actor.sub,
         profile: {
           create: {
             displayName: body.displayName?.trim() || uid,
@@ -422,12 +672,13 @@ export class AdminService {
           },
         },
       },
-      include: { role: true, profile: true, wallet: true, referralCode: true },
+      include: { role: true, profile: true, wallet: true, referralCode: true, team: true },
     });
 
-    await this.writeLog(adminId, 'USER_CREATED', created.id, {
+    await this.writeLog(actor.sub, 'USER_CREATED', created.id, {
       uid: created.uid,
       role: created.role.name,
+      teamId: created.teamId,
       balance,
     });
 
@@ -438,6 +689,8 @@ export class AdminService {
       phone: created.phone,
       status: created.status,
       role: created.role.name,
+      teamId: created.teamId,
+      teamCode: created.team?.code || null,
       displayName: created.profile?.displayName,
       vipTier: created.profile?.vipTier,
       country: created.profile?.country,
@@ -446,7 +699,7 @@ export class AdminService {
   }
 
   async updateUser(
-    adminId: string,
+    actor: AdminActor,
     id: string,
     body: {
       status?: UserStatus;
@@ -457,14 +710,13 @@ export class AdminService {
       twoFactorEnabled?: boolean;
     },
   ) {
-    const existing = await this.prisma.user.findUnique({
-      where: { id },
-      include: { role: true, profile: true },
-    });
-    if (!existing) throw new NotFoundException('User not found');
+    const existing = await this.assertUserInScope(actor, id);
 
     let nextRoleId = existing.roleId;
     if (body.role && body.role !== existing.role.name) {
+      if (!this.isRoot(actor) && !['PLAYER', 'FINANCE_ADMIN', 'SUPPORT_ADMIN'].includes(body.role)) {
+        throw new ForbiddenException('Cannot assign this role');
+      }
       const role = await this.prisma.role.upsert({
         where: { name: body.role },
         update: {},
@@ -497,7 +749,7 @@ export class AdminService {
       include: { role: true, profile: true, wallet: true },
     });
 
-    await this.writeLog(adminId, 'USER_UPDATED', id, body);
+    await this.writeLog(actor.sub, 'USER_UPDATED', id, body);
     return {
       id: updated.id,
       uid: updated.uid,
@@ -510,10 +762,11 @@ export class AdminService {
   }
 
   async adjustUserWallet(
-    adminId: string,
+    actor: AdminActor,
     userId: string,
     body: { type: 'CREDIT' | 'DEBIT'; amount: number; reason?: string },
   ) {
+    await this.assertUserInScope(actor, userId);
     const amount = Number(body.amount);
     if (!amount || amount <= 0) {
       throw new BadRequestException('Adjustment amount must be greater than zero');
@@ -544,7 +797,7 @@ export class AdminService {
           balanceAfter: after,
           referenceId: `ADM_ADJ_${crypto.randomBytes(8).toString('hex')}`,
           metadata: {
-            adminId,
+            adminId: actor.sub,
             direction: body.type,
             reason: body.reason || 'Admin manual adjustment',
           },
@@ -553,7 +806,7 @@ export class AdminService {
 
       await tx.adminLog.create({
         data: {
-          adminId,
+          adminId: actor.sub,
           action: `WALLET_${body.type}`,
           targetId: userId,
           details: { amount, before, after, reason: body.reason || 'Admin manual adjustment' },
@@ -568,7 +821,8 @@ export class AdminService {
     });
   }
 
-  async resetUserPassword(adminId: string, userId: string, newPassword: string) {
+  async resetUserPassword(actor: AdminActor, userId: string, newPassword: string) {
+    await this.assertUserInScope(actor, userId);
     if (!newPassword || newPassword.length < 6) {
       throw new BadRequestException('New password must be at least 6 characters');
     }
@@ -577,12 +831,15 @@ export class AdminService {
       where: { id: userId },
       data: { passwordHash },
     });
-    await this.writeLog(adminId, 'USER_PASSWORD_RESET', userId, { note: 'Password updated by admin' });
+    await this.writeLog(actor.sub, 'USER_PASSWORD_RESET', userId, { note: 'Password updated by admin' });
     return { updated: true };
   }
 
-  async listDeposits(status?: string) {
+  async listDeposits(actor: AdminActor, status?: string) {
     const where: Prisma.DepositRequestWhereInput = {};
+    if (!this.isRoot(actor)) {
+      where.user = { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } };
+    }
     if (status && status !== 'ALL') {
       where.status = status as RequestStatus;
     }
@@ -596,6 +853,7 @@ export class AdminService {
             uid: true,
             phone: true,
             email: true,
+            teamId: true,
             profile: { select: { displayName: true, vipTier: true } },
             wallet: { select: { balance: true } },
           },
@@ -606,6 +864,7 @@ export class AdminService {
       id: r.id,
       userId: r.userId,
       uid: r.user.uid,
+      teamId: r.user.teamId || null,
       displayName: r.user.profile?.displayName || r.user.phone || r.user.uid,
       phone: r.user.phone,
       vipTier: r.user.profile?.vipTier || 'VIP0',
@@ -623,10 +882,13 @@ export class AdminService {
     }));
   }
 
-  async approveDeposit(adminId: string, id: string, body: { txHash?: string; adminNotes?: string }) {
+  async approveDeposit(actor: AdminActor, id: string, body: { txHash?: string; adminNotes?: string }) {
     return this.prisma.$transaction(async (tx) => {
-      const req = await tx.depositRequest.findUnique({ where: { id } });
+      const req = await tx.depositRequest.findUnique({ where: { id }, include: { user: true } });
       if (!req) throw new NotFoundException('Deposit request not found');
+      if (!this.isRoot(actor) && req.user.teamId !== actor.teamId) {
+        throw new NotFoundException('Deposit request not found');
+      }
       if (req.status !== 'PENDING') {
         throw new BadRequestException(`Deposit already ${req.status}`);
       }
@@ -663,13 +925,13 @@ export class AdminService {
           balanceBefore: before,
           balanceAfter: after,
           referenceId: `DEP_${req.id}`,
-          metadata: { network: req.network, txHash, approvedBy: adminId },
+          metadata: { network: req.network, txHash, approvedBy: actor.sub },
         },
       });
 
       await tx.adminLog.create({
         data: {
-          adminId,
+          adminId: actor.sub,
           action: 'DEPOSIT_APPROVED',
           targetId: id,
           details: { userId: req.userId, amount: creditAmount, network: req.network, txHash },
@@ -680,9 +942,12 @@ export class AdminService {
     });
   }
 
-  async rejectDeposit(adminId: string, id: string, body: { adminNotes?: string }) {
-    const req = await this.prisma.depositRequest.findUnique({ where: { id } });
+  async rejectDeposit(actor: AdminActor, id: string, body: { adminNotes?: string }) {
+    const req = await this.prisma.depositRequest.findUnique({ where: { id }, include: { user: true } });
     if (!req) throw new NotFoundException('Deposit request not found');
+    if (!this.isRoot(actor) && req.user.teamId !== actor.teamId) {
+      throw new NotFoundException('Deposit request not found');
+    }
     if (req.status !== 'PENDING') {
       throw new BadRequestException(`Deposit already ${req.status}`);
     }
@@ -694,7 +959,7 @@ export class AdminService {
         adminNotes: body.adminNotes || 'Rejected by admin',
       },
     });
-    await this.writeLog(adminId, 'DEPOSIT_REJECTED', id, {
+    await this.writeLog(actor.sub, 'DEPOSIT_REJECTED', id, {
       userId: req.userId,
       amount: Number(req.amount),
       reason: updated.adminNotes,
@@ -702,8 +967,11 @@ export class AdminService {
     return { id: updated.id, status: updated.status };
   }
 
-  async listWithdrawals(status?: string) {
+  async listWithdrawals(actor: AdminActor, status?: string) {
     const where: Prisma.WithdrawalRequestWhereInput = {};
+    if (!this.isRoot(actor)) {
+      where.user = { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } };
+    }
     if (status && status !== 'ALL') {
       where.status = status as RequestStatus;
     }
@@ -717,6 +985,7 @@ export class AdminService {
             uid: true,
             phone: true,
             email: true,
+            teamId: true,
             profile: { select: { displayName: true, vipTier: true } },
             wallet: { select: { balance: true } },
           },
@@ -727,6 +996,7 @@ export class AdminService {
       id: r.id,
       userId: r.userId,
       uid: r.user.uid,
+      teamId: r.user.teamId || null,
       displayName: r.user.profile?.displayName || r.user.phone || r.user.uid,
       phone: r.user.phone,
       vipTier: r.user.profile?.vipTier || 'VIP0',
@@ -744,10 +1014,13 @@ export class AdminService {
     }));
   }
 
-  async approveWithdrawal(adminId: string, id: string, body: { txHash?: string; adminNotes?: string }) {
+  async approveWithdrawal(actor: AdminActor, id: string, body: { txHash?: string; adminNotes?: string }) {
     return this.prisma.$transaction(async (tx) => {
-      const req = await tx.withdrawalRequest.findUnique({ where: { id } });
+      const req = await tx.withdrawalRequest.findUnique({ where: { id }, include: { user: true } });
       if (!req) throw new NotFoundException('Withdrawal request not found');
+      if (!this.isRoot(actor) && req.user.teamId !== actor.teamId) {
+        throw new NotFoundException('Withdrawal request not found');
+      }
       if (req.status !== 'PENDING') {
         throw new BadRequestException(`Withdrawal already ${req.status}`);
       }
@@ -769,7 +1042,7 @@ export class AdminService {
         data: {
           status: 'COMPLETED',
           txHash,
-          approvedBy: adminId,
+          approvedBy: actor.sub,
           adminNotes: body.adminNotes || 'Approved and settled (sandbox)',
         },
       });
@@ -788,13 +1061,13 @@ export class AdminService {
           balanceBefore: before,
           balanceAfter: after,
           referenceId: `WDR_${req.id}`,
-          metadata: { network: req.network, targetAddress: req.targetAddress, txHash, approvedBy: adminId },
+          metadata: { network: req.network, targetAddress: req.targetAddress, txHash, approvedBy: actor.sub },
         },
       });
 
       await tx.adminLog.create({
         data: {
-          adminId,
+          adminId: actor.sub,
           action: 'WITHDRAWAL_APPROVED',
           targetId: id,
           details: { userId: req.userId, amount, network: req.network, txHash },
@@ -805,9 +1078,12 @@ export class AdminService {
     });
   }
 
-  async rejectWithdrawal(adminId: string, id: string, body: { adminNotes?: string }) {
-    const req = await this.prisma.withdrawalRequest.findUnique({ where: { id } });
+  async rejectWithdrawal(actor: AdminActor, id: string, body: { adminNotes?: string }) {
+    const req = await this.prisma.withdrawalRequest.findUnique({ where: { id }, include: { user: true } });
     if (!req) throw new NotFoundException('Withdrawal request not found');
+    if (!this.isRoot(actor) && req.user.teamId !== actor.teamId) {
+      throw new NotFoundException('Withdrawal request not found');
+    }
     if (req.status !== 'PENDING') {
       throw new BadRequestException(`Withdrawal already ${req.status}`);
     }
@@ -816,11 +1092,11 @@ export class AdminService {
       where: { id },
       data: {
         status: 'REJECTED',
-        approvedBy: adminId,
+        approvedBy: actor.sub,
         adminNotes: body.adminNotes || 'Rejected by admin',
       },
     });
-    await this.writeLog(adminId, 'WITHDRAWAL_REJECTED', id, {
+    await this.writeLog(actor.sub, 'WITHDRAWAL_REJECTED', id, {
       userId: req.userId,
       amount: Number(req.amount),
       reason: updated.adminNotes,
@@ -896,8 +1172,11 @@ export class AdminService {
     };
   }
 
-  async listGameHistory(gameType?: string) {
+  async listGameHistory(actor: AdminActor, gameType?: string) {
     const where: Prisma.GameResultWhereInput = {};
+    if (!this.isRoot(actor)) {
+      where.user = { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } };
+    }
     if (gameType && gameType !== 'ALL') {
       where.round = { game: { type: gameType as GameType } };
     }
@@ -988,8 +1267,12 @@ export class AdminService {
     return { games, promotions, ...settings };
   }
 
-  async listAuditLogs() {
+  async listAuditLogs(actor: AdminActor) {
+    const where: Prisma.AdminLogWhereInput = this.isRoot(actor)
+      ? {}
+      : { admin: { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } } };
     const logs = await this.prisma.adminLog.findMany({
+      where,
       take: 60,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -1008,8 +1291,12 @@ export class AdminService {
     }));
   }
 
-  async listSupportTickets() {
+  async listSupportTickets(actor: AdminActor) {
+    const where: Prisma.SupportTicketWhereInput = this.isRoot(actor)
+      ? {}
+      : { user: { teamId: actor.teamId as string, role: { name: { not: 'SUPER_ROOT_ADMIN' } } } };
     const tickets = await this.prisma.supportTicket.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         user: { select: { uid: true, phone: true, profile: { select: { displayName: true } } } },
@@ -1029,7 +1316,12 @@ export class AdminService {
     }));
   }
 
-  async replySupportTicket(adminId: string, id: string, body: { reply: string; status?: string }) {
+  async replySupportTicket(actor: AdminActor, id: string, body: { reply: string; status?: string }) {
+    const existing = await this.prisma.supportTicket.findUnique({ where: { id }, include: { user: true } });
+    if (!existing) throw new NotFoundException('Support ticket not found');
+    if (!this.isRoot(actor) && existing.user.teamId !== actor.teamId) {
+      throw new NotFoundException('Support ticket not found');
+    }
     const updated = await this.prisma.supportTicket.update({
       where: { id },
       data: {
@@ -1037,26 +1329,33 @@ export class AdminService {
         status: body.status || 'RESOLVED',
       },
     });
-    await this.writeLog(adminId, 'SUPPORT_TICKET_REPLIED', id, { status: updated.status });
+    await this.writeLog(actor.sub, 'SUPPORT_TICKET_REPLIED', id, { status: updated.status });
     return updated;
   }
 
-  async broadcastNotification(adminId: string, body: { title: string; message: string; userId?: string }) {
+  async broadcastNotification(actor: AdminActor, body: { title: string; message: string; userId?: string }) {
     if (!body.title || !body.message) {
       throw new BadRequestException('Title and message are required');
     }
     if (body.userId) {
+      await this.assertUserInScope(actor, body.userId);
       await this.prisma.notification.create({
         data: { userId: body.userId, title: body.title, message: body.message },
       });
-      await this.writeLog(adminId, 'NOTIFICATION_SENT', body.userId, { title: body.title });
+      await this.writeLog(actor.sub, 'NOTIFICATION_SENT', body.userId, { title: body.title });
       return { sentCount: 1 };
     }
-    const users = await this.prisma.user.findMany({ where: { deletedAt: null }, select: { id: true } });
+    const users = await this.prisma.user.findMany({
+      where: this.getTeamUserWhere(actor),
+      select: { id: true },
+    });
     await this.prisma.notification.createMany({
       data: users.map((u) => ({ userId: u.id, title: body.title, message: body.message })),
     });
-    await this.writeLog(adminId, 'NOTIFICATION_BROADCAST', 'ALL', { count: users.length, title: body.title });
+    await this.writeLog(actor.sub, 'NOTIFICATION_BROADCAST', this.isRoot(actor) ? 'ALL' : actor.teamCode || 'TEAM', {
+      count: users.length,
+      title: body.title,
+    });
     return { sentCount: users.length };
   }
 }

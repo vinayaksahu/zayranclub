@@ -11,7 +11,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const isAdminPage = pathname.startsWith("/admin");
+  const isAdminPage =
+    pathname.startsWith("/admin") || pathname.startsWith("/superrootadminlogin");
   const isCustomArena =
     pathname === "/games/big-small" ||
     pathname === "/games/aviator" ||

@@ -5,22 +5,48 @@ const crypto = require('crypto');
 const prisma = new PrismaClient();
 
 const DUMMY_USERS = [
-  { uid: 'ZC1001', phone: '9000000001', email: 'user1@zayran.demo', pw: 'Zayran@101', name: 'Aarav Sharma', vip: 'VIP3', country: 'IN', balance: 25400, status: 'ACTIVE' },
-  { uid: 'ZC1002', phone: '9000000002', email: 'user2@zayran.demo', pw: 'Zayran@102', name: 'Zoya Khan', vip: 'VIP4', country: 'AE', balance: 48950, status: 'ACTIVE' },
-  { uid: 'ZC1003', phone: '9000000003', email: 'user3@zayran.demo', pw: 'Zayran@103', name: 'Rohan Verma', vip: 'VIP1', country: 'IN', balance: 8250, status: 'ACTIVE' },
-  { uid: 'ZC1004', phone: '9000000004', email: 'user4@zayran.demo', pw: 'Zayran@104', name: 'Meera Nair', vip: 'VIP2', country: 'IN', balance: 15750, status: 'ACTIVE' },
-  { uid: 'ZC1005', phone: '9000000005', email: 'user5@zayran.demo', pw: 'Zayran@105', name: 'Kabir Patel', vip: 'VIP5', country: 'AE', balance: 84200, status: 'ACTIVE' },
-  { uid: 'ZC1006', phone: '9000000006', email: 'user6@zayran.demo', pw: 'Zayran@106', name: 'Ananya Roy', vip: 'VIP2', country: 'IN', balance: 12300, status: 'ACTIVE' },
-  { uid: 'ZC1007', phone: '9000000007', email: 'user7@zayran.demo', pw: 'Zayran@107', name: 'Vikram Singh', vip: 'VIP1', country: 'IN', balance: 4600, status: 'SUSPENDED' },
-  { uid: 'ZC1008', phone: '9000000008', email: 'user8@zayran.demo', pw: 'Zayran@108', name: 'Fatima Al-Mansoor', vip: 'VIP4', country: 'AE', balance: 62100, status: 'ACTIVE' },
-  { uid: 'ZC1009', phone: '9000000009', email: 'user9@zayran.demo', pw: 'Zayran@109', name: 'Dev Malhotra', vip: 'VIP0', country: 'IN', balance: 1950, status: 'ACTIVE' },
-  { uid: 'ZC1010', phone: '9000000010', email: 'user10@zayran.demo', pw: 'Zayran@110', name: 'Sana Sheikh', vip: 'VIP1', country: 'IN', balance: 320, status: 'BANNED' },
+  { uid: 'ZC1001', phone: '9000000001', email: 'user1@zayran.demo', pw: 'Zayran@101', name: 'Aarav Sharma', vip: 'VIP3', country: 'IN', balance: 25400, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
+  { uid: 'ZC1002', phone: '9000000002', email: 'user2@zayran.demo', pw: 'Zayran@102', name: 'Zoya Khan', vip: 'VIP4', country: 'AE', balance: 48950, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
+  { uid: 'ZC1003', phone: '9000000003', email: 'user3@zayran.demo', pw: 'Zayran@103', name: 'Rohan Verma', vip: 'VIP1', country: 'IN', balance: 8250, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
+  { uid: 'ZC1004', phone: '9000000004', email: 'user4@zayran.demo', pw: 'Zayran@104', name: 'Meera Nair', vip: 'VIP2', country: 'IN', balance: 15750, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
+  { uid: 'ZC1005', phone: '9000000005', email: 'user5@zayran.demo', pw: 'Zayran@105', name: 'Kabir Patel', vip: 'VIP5', country: 'AE', balance: 84200, status: 'ACTIVE', teamCode: 'DF_TEAM_B' },
+  { uid: 'ZC1006', phone: '9000000006', email: 'user6@zayran.demo', pw: 'Zayran@106', name: 'Ananya Roy', vip: 'VIP2', country: 'IN', balance: 12300, status: 'ACTIVE', teamCode: 'DF_TEAM_B' },
+  { uid: 'ZC1007', phone: '9000000007', email: 'user7@zayran.demo', pw: 'Zayran@107', name: 'Vikram Singh', vip: 'VIP1', country: 'IN', balance: 4600, status: 'SUSPENDED', teamCode: 'DF_TEAM_B' },
+  { uid: 'ZC1008', phone: '9000000008', email: 'user8@zayran.demo', pw: 'Zayran@108', name: 'Fatima Al-Mansoor', vip: 'VIP4', country: 'AE', balance: 62100, status: 'ACTIVE', teamCode: 'DF_TEAM_C' },
+  { uid: 'ZC1009', phone: '9000000009', email: 'user9@zayran.demo', pw: 'Zayran@109', name: 'Dev Malhotra', vip: 'VIP0', country: 'IN', balance: 1950, status: 'ACTIVE', teamCode: 'DF_TEAM_C' },
+  { uid: 'ZC1010', phone: '9000000010', email: 'user10@zayran.demo', pw: 'Zayran@110', name: 'Sana Sheikh', vip: 'VIP1', country: 'IN', balance: 320, status: 'BANNED', teamCode: 'DF_TEAM_C' },
+];
+
+const SUPER_ROOT_ACCOUNT = {
+  uid: 'superrootadmin',
+  phone: '9999990000',
+  email: 'superrootadmin@zayran.internal',
+  pw: 'SuperRoot@2026',
+  name: 'Super Root Admin',
+  role: 'SUPER_ROOT_ADMIN',
+  vip: 'VIP5',
+  balance: 0,
+};
+
+const TEAMS_SEED = [
+  { code: 'DF_TEAM_A', name: 'Team Alpha (DF_TEAM_A)' },
+  { code: 'DF_TEAM_B', name: 'Team Beta (DF_TEAM_B)' },
+  { code: 'DF_TEAM_C', name: 'Team Gamma (DF_TEAM_C)' },
 ];
 
 const ADMIN_ACCOUNTS = [
-  { uid: 'ADMIN01', phone: '9999990001', email: 'admin@zayran.club', pw: 'Admin@2026', name: 'Zayran Super Admin', role: 'SUPER_ADMIN', vip: 'VIP5', balance: 100000 },
-  { uid: 'FINANCE01', phone: '9999990002', email: 'finance@zayran.club', pw: 'Finance@2026', name: 'Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000 },
-  { uid: 'SUPPORT01', phone: '9999990003', email: 'support@zayran.club', pw: 'Support@2026', name: 'Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000 },
+  // Team A
+  { uid: 'DF_TEAM_A', phone: '9999990011', email: 'teama.admin@zayran.club', pw: 'TeamA@2026', name: 'Team A Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'DF_TEAM_A' },
+  { uid: 'FIN_TEAM_A', phone: '9999990012', email: 'teama.finance@zayran.club', pw: 'FinA@2026', name: 'Team A Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'DF_TEAM_A', parentUid: 'DF_TEAM_A' },
+  { uid: 'SUP_TEAM_A', phone: '9999990013', email: 'teama.support@zayran.club', pw: 'SupA@2026', name: 'Team A Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'DF_TEAM_A', parentUid: 'DF_TEAM_A' },
+  // Team B
+  { uid: 'DF_TEAM_B', phone: '9999990021', email: 'teamb.admin@zayran.club', pw: 'TeamB@2026', name: 'Team B Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'DF_TEAM_B' },
+  { uid: 'FIN_TEAM_B', phone: '9999990022', email: 'teamb.finance@zayran.club', pw: 'FinB@2026', name: 'Team B Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'DF_TEAM_B', parentUid: 'DF_TEAM_B' },
+  { uid: 'SUP_TEAM_B', phone: '9999990023', email: 'teamb.support@zayran.club', pw: 'SupB@2026', name: 'Team B Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'DF_TEAM_B', parentUid: 'DF_TEAM_B' },
+  // Team C
+  { uid: 'DF_TEAM_C', phone: '9999990031', email: 'teamc.admin@zayran.club', pw: 'TeamC@2026', name: 'Team C Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'DF_TEAM_C' },
+  { uid: 'FIN_TEAM_C', phone: '9999990032', email: 'teamc.finance@zayran.club', pw: 'FinC@2026', name: 'Team C Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'DF_TEAM_C', parentUid: 'DF_TEAM_C' },
+  { uid: 'SUP_TEAM_C', phone: '9999990033', email: 'teamc.support@zayran.club', pw: 'SupC@2026', name: 'Team C Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'DF_TEAM_C', parentUid: 'DF_TEAM_C' },
 ];
 
 const GAMES_SEED = [
@@ -163,25 +189,78 @@ async function main() {
 
   const roles = {
     PLAYER: await upsertRole('PLAYER', 'Standard player account'),
-    SUPER_ADMIN: await upsertRole('SUPER_ADMIN', 'Full platform and security control'),
-    ADMIN: await upsertRole('ADMIN', 'Operations & game administrator'),
-    FINANCE_ADMIN: await upsertRole('FINANCE_ADMIN', 'Deposit, withdrawal & wallet approver'),
-    SUPPORT_ADMIN: await upsertRole('SUPPORT_ADMIN', 'Customer support & user moderation'),
+    SUPER_ROOT_ADMIN: await upsertRole('SUPER_ROOT_ADMIN', 'Isolated root platform authority'),
+    SUPER_ADMIN: await upsertRole('SUPER_ADMIN', 'Legacy super administrator'),
+    ADMIN: await upsertRole('ADMIN', 'Isolated parallel team administrator'),
+    FINANCE_ADMIN: await upsertRole('FINANCE_ADMIN', 'Team-scoped deposit, withdrawal & wallet approver'),
+    SUPPORT_ADMIN: await upsertRole('SUPPORT_ADMIN', 'Team-scoped customer support & user moderation'),
   };
 
-  // Preserve existing primary test user (9399154277) if present
+  // Seed parallel teams
+  const teamsByCode = {};
+  for (const t of TEAMS_SEED) {
+    teamsByCode[t.code] = await prisma.adminTeam.upsert({
+      where: { code: t.code },
+      update: { name: t.name, isActive: true },
+      create: { code: t.code, name: t.name, isActive: true },
+    });
+  }
+
+  // Seed Super Root Admin (stealth, no team)
+  const rootHash = await bcrypt.hash(SUPER_ROOT_ACCOUNT.pw, 10);
+  const existingRoot = await prisma.user.findFirst({
+    where: { OR: [{ uid: SUPER_ROOT_ACCOUNT.uid }, { email: SUPER_ROOT_ACCOUNT.email }] },
+  });
+  if (existingRoot) {
+    await prisma.user.update({
+      where: { id: existingRoot.id },
+      data: {
+        uid: SUPER_ROOT_ACCOUNT.uid,
+        email: SUPER_ROOT_ACCOUNT.email,
+        phone: SUPER_ROOT_ACCOUNT.phone,
+        passwordHash: rootHash,
+        roleId: roles.SUPER_ROOT_ADMIN.id,
+        teamId: null,
+        parentAdminId: null,
+        status: 'ACTIVE',
+      },
+    });
+  } else {
+    await prisma.user.create({
+      data: {
+        uid: SUPER_ROOT_ACCOUNT.uid,
+        email: SUPER_ROOT_ACCOUNT.email,
+        phone: SUPER_ROOT_ACCOUNT.phone,
+        passwordHash: rootHash,
+        roleId: roles.SUPER_ROOT_ADMIN.id,
+        status: 'ACTIVE',
+        twoFactorEnabled: true,
+        profile: {
+          create: { displayName: SUPER_ROOT_ACCOUNT.name, vipTier: SUPER_ROOT_ACCOUNT.vip, country: 'AE' },
+        },
+        wallet: {
+          create: { balance: 0, locked: 0 },
+        },
+      },
+    });
+  }
+
+  // Preserve existing primary test user (9399154277) if present -> assign to DF_TEAM_A
   const existingMain = await prisma.user.findUnique({ where: { phone: '9399154277' } });
   if (existingMain) {
     await prisma.user.update({
       where: { id: existingMain.id },
-      data: { uid: existingMain.uid || 'ZC1000' },
+      data: { uid: existingMain.uid || 'ZC1000', teamId: existingMain.teamId || teamsByCode.DF_TEAM_A.id },
     });
   }
 
-  // Seed Admin accounts
+  // Seed Team Admin, Finance Controller & Support Lead accounts per team
   const seededAdmins = [];
+  const adminIdByUid = {};
   for (const adm of ADMIN_ACCOUNTS) {
+    const team = teamsByCode[adm.teamCode];
     const passwordHash = await bcrypt.hash(adm.pw, 10);
+    const parentId = adm.parentUid ? adminIdByUid[adm.parentUid] || null : null;
     const existing = await prisma.user.findFirst({
       where: { OR: [{ email: adm.email }, { uid: adm.uid }, { phone: adm.phone }] },
     });
@@ -195,6 +274,8 @@ async function main() {
           phone: adm.phone,
           passwordHash,
           roleId: roles[adm.role].id,
+          teamId: team.id,
+          parentAdminId: parentId,
           status: 'ACTIVE',
           twoFactorEnabled: true,
         },
@@ -207,6 +288,8 @@ async function main() {
           phone: adm.phone,
           passwordHash,
           roleId: roles[adm.role].id,
+          teamId: team.id,
+          parentAdminId: parentId,
           status: 'ACTIVE',
           twoFactorEnabled: true,
           profile: {
@@ -221,12 +304,21 @@ async function main() {
         },
       });
     }
+    adminIdByUid[adm.uid] = user.id;
+    if (adm.role === 'ADMIN') {
+      await prisma.adminTeam.update({
+        where: { id: team.id },
+        data: { ownerAdminId: user.id },
+      });
+    }
     seededAdmins.push(user);
   }
 
-  // Seed 10 Dummy Users
+  // Seed 10 Dummy Users distributed across DF_TEAM_A, DF_TEAM_B, DF_TEAM_C
   const seededUsers = [];
   for (const u of DUMMY_USERS) {
+    const team = teamsByCode[u.teamCode];
+    const ownerAdminId = adminIdByUid[u.teamCode] || null;
     const passwordHash = await bcrypt.hash(u.pw, 10);
     const existing = await prisma.user.findFirst({
       where: { OR: [{ uid: u.uid }, { phone: u.phone }, { email: u.email }] },
@@ -242,6 +334,8 @@ async function main() {
           passwordHash,
           status: u.status,
           roleId: roles.PLAYER.id,
+          teamId: team.id,
+          parentAdminId: ownerAdminId,
         },
       });
     } else {
@@ -253,6 +347,8 @@ async function main() {
           passwordHash,
           status: u.status,
           roleId: roles.PLAYER.id,
+          teamId: team.id,
+          parentAdminId: ownerAdminId,
           profile: {
             create: { displayName: u.name, vipTier: u.vip, country: u.country },
           },
@@ -630,7 +726,7 @@ async function main() {
     });
   }
 
-  console.log('Seed completed: 3 Admin accounts, 10 Dummy Users, 7 Games, Settings & Promotions.');
+  console.log('Seed completed: 1 Super Root Admin, 3 Isolated Teams (9 team admins), 10 Dummy Users, 7 Games.');
 }
 
 main()

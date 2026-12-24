@@ -47,7 +47,7 @@ interface AdminUsersSectionProps {
 }
 
 const VIP_TIERS = ["VIP0", "VIP1", "VIP2", "VIP3", "VIP4", "VIP5"];
-const ROLES: UserRole[] = ["PLAYER", "SUPER_ADMIN", "ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN"];
+const ROLES: UserRole[] = ["PLAYER", "ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN"];
 
 function statusBadgeClass(status: UserStatus) {
   if (status === "ACTIVE") return "bg-emerald-100 text-emerald-700";

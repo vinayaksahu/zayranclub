@@ -45,6 +45,19 @@ enum RequestStatus {
   FAILED
 }
 
+model AdminTeam {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  ownerAdminId String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  users        User[]
+
+  @@map("admin_teams")
+}
+
 model User {
   id           String     @id @default(cuid())
   uid          String?    @unique
@@ -54,6 +67,9 @@ model User {
   status       UserStatus @default(ACTIVE)
   roleId       String
   role         Role       @relation(fields: [roleId], references: [id])
+  teamId       String?
+  team         AdminTeam? @relation(fields: [teamId], references: [id])
+  parentAdminId String?
   twoFactorEnabled Boolean @default(false)
   twoFactorSecret  String?
   createdAt    DateTime   @default(now())
@@ -78,6 +94,8 @@ model User {
   @@index([email])
   @@index([phone])
   @@index([status])
+  @@index([teamId])
+  @@index([parentAdminId])
   @@map("users")
 }
 
@@ -97,7 +115,7 @@ model UserProfile {
 
 model Role {
   id          String       @id @default(cuid())
-  name        String       @unique // PLAYER, SUPER_ADMIN, ADMIN, FINANCE_ADMIN, SUPPORT_ADMIN
+  name        String       @unique // PLAYER, SUPER_ROOT_ADMIN, SUPER_ADMIN, ADMIN, FINANCE_ADMIN, SUPPORT_ADMIN
   description String?
   users       User[]
   permissions Permission[]

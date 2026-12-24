@@ -24,20 +24,32 @@ export class AuthService {
   }
 
   issueTokens(userId: string, role: string, extra?: Record<string, unknown>) {
-    const payload = { sub: userId, role };
+    const payload = {
+      sub: userId,
+      role,
+      teamId: (extra?.teamId as string | null | undefined) ?? null,
+      teamCode: (extra?.teamCode as string | null | undefined) ?? null,
+    };
     return {
       accessToken: this.jwtService.sign(payload),
       user: { id: userId, role, ...extra },
     };
   }
 
-  verifyAccessToken(authHeader?: string): { sub: string; role: string } | null {
+  verifyAccessToken(
+    authHeader?: string,
+  ): { sub: string; role: string; teamId?: string | null; teamCode?: string | null } | null {
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return null;
     }
     try {
       const token = authHeader.slice(7).trim();
-      return this.jwtService.verify<{ sub: string; role: string }>(token);
+      return this.jwtService.verify<{
+        sub: string;
+        role: string;
+        teamId?: string | null;
+        teamCode?: string | null;
+      }>(token);
     } catch {
       return null;
     }
@@ -54,7 +66,11 @@ export class AuthService {
     return Array.from(variants);
   }
 
-  async login(identifier: string, password: string) {
+  async login(
+    identifier: string,
+    password: string,
+    portal?: 'SUPER_ROOT' | 'ADMIN' | 'PLAYER',
+  ) {
     const clean = (identifier || '').trim();
     if (!clean || !password) {
       throw new BadRequestException('Identifier and password are required');
@@ -75,16 +91,39 @@ export class AuthService {
         profile: true,
         wallet: true,
         referralCode: true,
+        team: true,
       },
     });
 
     if (!user) {
-      throw new UnauthorizedException('Invalid user ID, phone/email, or password.');
+      throw new UnauthorizedException('Invalid credentials.');
     }
 
     const valid = await this.verifyPassword(password, user.passwordHash);
     if (!valid) {
-      throw new UnauthorizedException('Invalid user ID, phone/email, or password.');
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+
+    // Strict stealth portal isolation: never reveal higher roles or wrong portals exist
+    const roleName = user.role.name;
+    if (portal === 'SUPER_ROOT' && roleName !== 'SUPER_ROOT_ADMIN') {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+    if (
+      portal === 'ADMIN' &&
+      !['ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN', 'SUPER_ADMIN'].includes(roleName)
+    ) {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+    if (portal === 'PLAYER' && roleName === 'SUPER_ROOT_ADMIN') {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+    if (!portal && roleName === 'SUPER_ROOT_ADMIN') {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+
+    if (user.team && !user.team.isActive && roleName !== 'SUPER_ROOT_ADMIN') {
+      throw new ForbiddenException('Account access is currently disabled.');
     }
 
     if (user.status === 'BANNED') {
@@ -94,11 +133,15 @@ export class AuthService {
       throw new ForbiddenException('Account is temporarily suspended.');
     }
 
-    return this.issueTokens(user.id, user.role.name, {
+    return this.issueTokens(user.id, roleName, {
       uid: user.uid,
       email: user.email,
       phone: user.phone,
       status: user.status,
+      teamId: user.teamId || null,
+      teamCode: user.team?.code || null,
+      teamName: user.team?.name || null,
+      parentAdminId: user.parentAdminId || null,
       displayName: user.profile?.displayName || user.uid || 'Member',
       vipTier: user.profile?.vipTier || 'VIP0',
       country: user.profile?.country || 'IN',

@@ -7,7 +7,13 @@ import {
 } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service';
 
-const ADMIN_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN']);
+const ADMIN_ROLES = new Set([
+  'SUPER_ROOT_ADMIN',
+  'SUPER_ADMIN',
+  'ADMIN',
+  'FINANCE_ADMIN',
+  'SUPPORT_ADMIN',
+]);
 
 @Injectable()
 export class AdminGuard implements CanActivate {

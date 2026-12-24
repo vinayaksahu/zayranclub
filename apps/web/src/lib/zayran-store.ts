@@ -1,6 +1,21 @@
 export type UserStatus = "ACTIVE" | "SUSPENDED" | "BANNED";
-export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "FINANCE_ADMIN" | "SUPPORT_ADMIN";
+export type AdminRole =
+  | "SUPER_ROOT_ADMIN"
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "FINANCE_ADMIN"
+  | "SUPPORT_ADMIN";
 export type UserRole = "PLAYER" | AdminRole;
+export type LoginPortal = "SUPER_ROOT" | "ADMIN" | "PLAYER";
+
+export interface AdminTeam {
+  id: string;
+  code: string;
+  name: string;
+  ownerAdminId?: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
 export type RequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
 export type UsdtNetwork = "TRC20" | "BEP20";
 export type GameType =
@@ -24,6 +39,10 @@ export interface ZayranUser {
   password: string;
   displayName: string;
   role: UserRole;
+  teamId?: string | null;
+  teamCode?: string | null;
+  teamName?: string | null;
+  parentAdminId?: string | null;
   vipTier: string;
   country: string;
   status: UserStatus;
@@ -254,6 +273,7 @@ export interface SupportTicketItem {
 }
 
 export interface ZayranStoreState {
+  teams?: AdminTeam[];
   users: ZayranUser[];
   deposits: DepositRequestItem[];
   withdrawals: WithdrawalRequestItem[];
@@ -270,21 +290,58 @@ export const STORE_KEY = "zayran_store_v1";
 export const USER_SESSION_KEY = "zayran_user";
 export const POPUP_SETTINGS_KEY = "zayran_popup_settings";
 
+export const INITIAL_TEAMS: AdminTeam[] = [
+  { id: "team-a", code: "DF_TEAM_A", name: "Team Alpha (DF_TEAM_A)", ownerAdminId: "adm-a-01", isActive: true, createdAt: "2026-11-01T08:00:00Z" },
+  { id: "team-b", code: "DF_TEAM_B", name: "Team Beta (DF_TEAM_B)", ownerAdminId: "adm-b-01", isActive: true, createdAt: "2026-11-02T08:00:00Z" },
+  { id: "team-c", code: "DF_TEAM_C", name: "Team Gamma (DF_TEAM_C)", ownerAdminId: "adm-c-01", isActive: true, createdAt: "2026-11-03T08:00:00Z" },
+];
+
+export const SUPER_ROOT_ACCOUNT: ZayranUser = {
+  id: "adm-root-00",
+  uid: "superrootadmin",
+  phone: "9999990000",
+  email: "superrootadmin@zayran.internal",
+  password: "SuperRoot@2026",
+  displayName: "Super Root Admin",
+  role: "SUPER_ROOT_ADMIN",
+  teamId: null,
+  teamCode: null,
+  teamName: null,
+  parentAdminId: null,
+  vipTier: "VIP5",
+  country: "AE",
+  status: "ACTIVE",
+  balance: 0,
+  locked: 0,
+  referralCode: "ROOT_INTERNAL",
+  twoFactorEnabled: true,
+  totalWager: 0,
+  totalDeposits: 0,
+  totalWithdrawals: 0,
+  referralsCount: 0,
+  createdAt: "2026-11-01T00:00:00Z",
+  lastLoginAt: "2026-12-16T14:50:00Z",
+};
+
 export const ADMIN_CREDENTIALS: ZayranUser[] = [
+  // Team A
   {
-    id: "adm-super-01",
-    uid: "ADMIN01",
-    phone: "9999990001",
-    email: "admin@zayran.club",
-    password: "Admin@2026",
-    displayName: "Zayran Super Admin",
-    role: "SUPER_ADMIN",
+    id: "adm-a-01",
+    uid: "DF_TEAM_A",
+    phone: "9999990011",
+    email: "teama.admin@zayran.club",
+    password: "TeamA@2026",
+    displayName: "Team A Admin",
+    role: "ADMIN",
+    teamId: "team-a",
+    teamCode: "DF_TEAM_A",
+    teamName: "Team Alpha (DF_TEAM_A)",
     vipTier: "VIP5",
     country: "AE",
     status: "ACTIVE",
     balance: 100000,
     locked: 0,
-    referralCode: "REF_ADMIN01",
+    referralCode: "REF_DF_TEAM_A",
     twoFactorEnabled: true,
     totalWager: 0,
     totalDeposits: 0,
@@ -294,19 +351,23 @@ export const ADMIN_CREDENTIALS: ZayranUser[] = [
     lastLoginAt: "2026-12-16T14:50:00Z",
   },
   {
-    id: "adm-finance-01",
-    uid: "FINANCE01",
-    phone: "9999990002",
-    email: "finance@zayran.club",
-    password: "Finance@2026",
-    displayName: "Finance Controller",
+    id: "adm-a-fin",
+    uid: "FIN_TEAM_A",
+    phone: "9999990012",
+    email: "teama.finance@zayran.club",
+    password: "FinA@2026",
+    displayName: "Team A Finance Controller",
     role: "FINANCE_ADMIN",
+    teamId: "team-a",
+    teamCode: "DF_TEAM_A",
+    teamName: "Team Alpha (DF_TEAM_A)",
+    parentAdminId: "adm-a-01",
     vipTier: "VIP4",
     country: "AE",
     status: "ACTIVE",
     balance: 25000,
     locked: 0,
-    referralCode: "REF_FINANCE01",
+    referralCode: "REF_FIN_TEAM_A",
     twoFactorEnabled: true,
     totalWager: 0,
     totalDeposits: 0,
@@ -316,19 +377,179 @@ export const ADMIN_CREDENTIALS: ZayranUser[] = [
     lastLoginAt: "2026-12-16T13:10:00Z",
   },
   {
-    id: "adm-support-01",
-    uid: "SUPPORT01",
-    phone: "9999990003",
-    email: "support@zayran.club",
-    password: "Support@2026",
-    displayName: "Support Lead",
+    id: "adm-a-sup",
+    uid: "SUP_TEAM_A",
+    phone: "9999990013",
+    email: "teama.support@zayran.club",
+    password: "SupA@2026",
+    displayName: "Team A Support Lead",
     role: "SUPPORT_ADMIN",
+    teamId: "team-a",
+    teamCode: "DF_TEAM_A",
+    teamName: "Team Alpha (DF_TEAM_A)",
+    parentAdminId: "adm-a-01",
     vipTier: "VIP3",
     country: "AE",
     status: "ACTIVE",
     balance: 10000,
     locked: 0,
-    referralCode: "REF_SUPPORT01",
+    referralCode: "REF_SUP_TEAM_A",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-03T10:00:00Z",
+    lastLoginAt: "2026-12-16T11:40:00Z",
+  },
+  // Team B
+  {
+    id: "adm-b-01",
+    uid: "DF_TEAM_B",
+    phone: "9999990021",
+    email: "teamb.admin@zayran.club",
+    password: "TeamB@2026",
+    displayName: "Team B Admin",
+    role: "ADMIN",
+    teamId: "team-b",
+    teamCode: "DF_TEAM_B",
+    teamName: "Team Beta (DF_TEAM_B)",
+    vipTier: "VIP5",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 100000,
+    locked: 0,
+    referralCode: "REF_DF_TEAM_B",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-02T08:00:00Z",
+    lastLoginAt: "2026-12-16T14:50:00Z",
+  },
+  {
+    id: "adm-b-fin",
+    uid: "FIN_TEAM_B",
+    phone: "9999990022",
+    email: "teamb.finance@zayran.club",
+    password: "FinB@2026",
+    displayName: "Team B Finance Controller",
+    role: "FINANCE_ADMIN",
+    teamId: "team-b",
+    teamCode: "DF_TEAM_B",
+    teamName: "Team Beta (DF_TEAM_B)",
+    parentAdminId: "adm-b-01",
+    vipTier: "VIP4",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 25000,
+    locked: 0,
+    referralCode: "REF_FIN_TEAM_B",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-02T09:00:00Z",
+    lastLoginAt: "2026-12-16T13:10:00Z",
+  },
+  {
+    id: "adm-b-sup",
+    uid: "SUP_TEAM_B",
+    phone: "9999990023",
+    email: "teamb.support@zayran.club",
+    password: "SupB@2026",
+    displayName: "Team B Support Lead",
+    role: "SUPPORT_ADMIN",
+    teamId: "team-b",
+    teamCode: "DF_TEAM_B",
+    teamName: "Team Beta (DF_TEAM_B)",
+    parentAdminId: "adm-b-01",
+    vipTier: "VIP3",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 10000,
+    locked: 0,
+    referralCode: "REF_SUP_TEAM_B",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-03T10:00:00Z",
+    lastLoginAt: "2026-12-16T11:40:00Z",
+  },
+  // Team C
+  {
+    id: "adm-c-01",
+    uid: "DF_TEAM_C",
+    phone: "9999990031",
+    email: "teamc.admin@zayran.club",
+    password: "TeamC@2026",
+    displayName: "Team C Admin",
+    role: "ADMIN",
+    teamId: "team-c",
+    teamCode: "DF_TEAM_C",
+    teamName: "Team Gamma (DF_TEAM_C)",
+    vipTier: "VIP5",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 100000,
+    locked: 0,
+    referralCode: "REF_DF_TEAM_C",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-03T08:00:00Z",
+    lastLoginAt: "2026-12-16T14:50:00Z",
+  },
+  {
+    id: "adm-c-fin",
+    uid: "FIN_TEAM_C",
+    phone: "9999990032",
+    email: "teamc.finance@zayran.club",
+    password: "FinC@2026",
+    displayName: "Team C Finance Controller",
+    role: "FINANCE_ADMIN",
+    teamId: "team-c",
+    teamCode: "DF_TEAM_C",
+    teamName: "Team Gamma (DF_TEAM_C)",
+    parentAdminId: "adm-c-01",
+    vipTier: "VIP4",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 25000,
+    locked: 0,
+    referralCode: "REF_FIN_TEAM_C",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-03T09:00:00Z",
+    lastLoginAt: "2026-12-16T13:10:00Z",
+  },
+  {
+    id: "adm-c-sup",
+    uid: "SUP_TEAM_C",
+    phone: "9999990033",
+    email: "teamc.support@zayran.club",
+    password: "SupC@2026",
+    displayName: "Team C Support Lead",
+    role: "SUPPORT_ADMIN",
+    teamId: "team-c",
+    teamCode: "DF_TEAM_C",
+    teamName: "Team Gamma (DF_TEAM_C)",
+    parentAdminId: "adm-c-01",
+    vipTier: "VIP3",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 10000,
+    locked: 0,
+    referralCode: "REF_SUP_TEAM_C",
     twoFactorEnabled: true,
     totalWager: 0,
     totalDeposits: 0,
@@ -1513,6 +1734,10 @@ export function setSessionUser(user: ZayranUser | null, accessToken?: string): v
         email: user.email,
         displayName: user.displayName,
         role: user.role,
+        teamId: user.teamId || null,
+        teamCode: user.teamCode || null,
+        teamName: user.teamName || null,
+        parentAdminId: user.parentAdminId || null,
         vipTier: user.vipTier,
         status: user.status,
         balance: user.balance,
@@ -1524,8 +1749,77 @@ export function setSessionUser(user: ZayranUser | null, accessToken?: string): v
   window.dispatchEvent(new Event("zayran-auth-change"));
 }
 
+export function isRootAdminRole(role?: string | null): boolean {
+  return role === "SUPER_ROOT_ADMIN";
+}
+
 export function isAdminRole(role?: string | null): boolean {
-  return role === "SUPER_ADMIN" || role === "ADMIN" || role === "FINANCE_ADMIN" || role === "SUPPORT_ADMIN";
+  return (
+    role === "SUPER_ROOT_ADMIN" ||
+    role === "SUPER_ADMIN" ||
+    role === "ADMIN" ||
+    role === "FINANCE_ADMIN" ||
+    role === "SUPPORT_ADMIN"
+  );
+}
+
+const DEFAULT_TEAM_BY_UID: Record<string, { id: string; code: string; name: string }> = {
+  ZC1000: { id: "team-a", code: "DF_TEAM_A", name: "Team Alpha (DF_TEAM_A)" },
+  ZC1001: { id: "team-a", code: "DF_TEAM_A", name: "Team Alpha (DF_TEAM_A)" },
+  ZC1002: { id: "team-a", code: "DF_TEAM_A", name: "Team Alpha (DF_TEAM_A)" },
+  ZC1003: { id: "team-a", code: "DF_TEAM_A", name: "Team Alpha (DF_TEAM_A)" },
+  ZC1004: { id: "team-a", code: "DF_TEAM_A", name: "Team Alpha (DF_TEAM_A)" },
+  ZC1005: { id: "team-b", code: "DF_TEAM_B", name: "Team Beta (DF_TEAM_B)" },
+  ZC1006: { id: "team-b", code: "DF_TEAM_B", name: "Team Beta (DF_TEAM_B)" },
+  ZC1007: { id: "team-b", code: "DF_TEAM_B", name: "Team Beta (DF_TEAM_B)" },
+  ZC1008: { id: "team-c", code: "DF_TEAM_C", name: "Team Gamma (DF_TEAM_C)" },
+  ZC1009: { id: "team-c", code: "DF_TEAM_C", name: "Team Gamma (DF_TEAM_C)" },
+  ZC1010: { id: "team-c", code: "DF_TEAM_C", name: "Team Gamma (DF_TEAM_C)" },
+};
+
+export function getScopedStoreForUser(
+  store: ZayranStoreState,
+  actor: ZayranUser
+): ZayranStoreState {
+  if (isRootAdminRole(actor.role)) {
+    return {
+      ...store,
+      teams: store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS,
+    };
+  }
+  const actorTeamId = actor.teamId || DEFAULT_TEAM_BY_UID[actor.uid]?.id || null;
+  const actorTeamCode = actor.teamCode || DEFAULT_TEAM_BY_UID[actor.uid]?.code || null;
+
+  const isInTeam = (u: ZayranUser) => {
+    if (u.role === "SUPER_ROOT_ADMIN") return false;
+    if (actorTeamId && u.teamId === actorTeamId) return true;
+    if (actorTeamCode && u.teamCode === actorTeamCode) return true;
+    const mapped = DEFAULT_TEAM_BY_UID[u.uid];
+    if (mapped && (mapped.id === actorTeamId || mapped.code === actorTeamCode)) return true;
+    return false;
+  };
+
+  const scopedUsers = store.users.filter(isInTeam);
+  const allowedUserIds = new Set(scopedUsers.map((u) => u.id));
+  const allowedUids = new Set(scopedUsers.map((u) => u.uid));
+  const allowedAdminNames = new Set(
+    scopedUsers.filter((u) => isAdminRole(u.role)).map((u) => u.displayName)
+  );
+
+  return {
+    ...store,
+    teams: undefined,
+    users: scopedUsers,
+    deposits: store.deposits.filter((d) => allowedUserIds.has(d.userId) || allowedUids.has(d.uid)),
+    withdrawals: store.withdrawals.filter((w) => allowedUserIds.has(w.userId) || allowedUids.has(w.uid)),
+    gameHistory: store.gameHistory.filter((h) => allowedUids.has(h.uid)),
+    tickets: store.tickets.filter((t) => allowedUids.has(t.uid)),
+    auditLogs: store.auditLogs.filter(
+      (l) =>
+        l.adminRole !== "SUPER_ROOT_ADMIN" &&
+        (allowedAdminNames.has(l.adminName) || allowedUids.has(l.targetId))
+    ),
+  };
 }
 
 function getApiBaseUrl(): string {
@@ -1564,13 +1858,20 @@ export async function tryApiFetch<T>(
 
 export async function authenticateCredentials(
   identifier: string,
-  password: string
+  password: string,
+  portal?: LoginPortal
 ): Promise<{ ok: true; user: ZayranUser; accessToken?: string } | { ok: false; error: string }> {
   const clean = identifier.trim();
   const digits = clean.replace(/\D/g, "");
   const store = loadZayranStore();
 
-  const localUser = store.users.find((u) => {
+  const allLocalUsers: ZayranUser[] = [
+    SUPER_ROOT_ACCOUNT,
+    ...ADMIN_CREDENTIALS.filter((a) => !store.users.some((u) => u.uid === a.uid)),
+    ...store.users,
+  ];
+
+  const localUser = allLocalUsers.find((u) => {
     const matchUid = u.uid.toLowerCase() === clean.toLowerCase();
     const matchEmail = u.email && u.email.toLowerCase() === clean.toLowerCase();
     const matchPhone =
@@ -1582,10 +1883,20 @@ export async function authenticateCredentials(
   // Attempt live backend login first when API is available
   const apiRes = await tryApiFetch<{ accessToken?: string; user?: Partial<ZayranUser> }>("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ identifier: clean, password }),
+    body: JSON.stringify({ identifier: clean, password, ...(portal ? { portal } : {}) }),
   });
 
   if (apiRes?.accessToken && apiRes.user) {
+    const role = (apiRes.user.role as UserRole) || localUser?.role || "PLAYER";
+    if (portal === "SUPER_ROOT" && role !== "SUPER_ROOT_ADMIN") {
+      return { ok: false, error: "Invalid credentials." };
+    }
+    if (portal === "ADMIN" && (role === "SUPER_ROOT_ADMIN" || !isAdminRole(role))) {
+      return { ok: false, error: "Invalid credentials." };
+    }
+    if ((!portal || portal === "PLAYER") && role === "SUPER_ROOT_ADMIN") {
+      return { ok: false, error: "Invalid credentials." };
+    }
     const merged: ZayranUser = {
       ...(localUser || DUMMY_USERS[0]),
       id: apiRes.user.id || localUser?.id || "api-user",
@@ -1593,7 +1904,11 @@ export async function authenticateCredentials(
       email: apiRes.user.email ?? localUser?.email ?? null,
       phone: apiRes.user.phone ?? localUser?.phone ?? null,
       displayName: (apiRes.user.displayName as string) || localUser?.displayName || "Member",
-      role: (apiRes.user.role as UserRole) || localUser?.role || "PLAYER",
+      role,
+      teamId: (apiRes.user.teamId as string | null) ?? localUser?.teamId ?? null,
+      teamCode: (apiRes.user.teamCode as string | null) ?? localUser?.teamCode ?? null,
+      teamName: (apiRes.user.teamName as string | null) ?? localUser?.teamName ?? null,
+      parentAdminId: (apiRes.user.parentAdminId as string | null) ?? localUser?.parentAdminId ?? null,
       vipTier: (apiRes.user.vipTier as string) || localUser?.vipTier || "VIP0",
       status: (apiRes.user.status as UserStatus) || localUser?.status || "ACTIVE",
       balance: typeof apiRes.user.balance === "number" ? apiRes.user.balance : localUser?.balance ?? 10000,
@@ -1603,11 +1918,18 @@ export async function authenticateCredentials(
     return { ok: true, user: merged, accessToken: apiRes.accessToken };
   }
 
-  if (!localUser) {
-    return { ok: false, error: "Invalid User ID, phone number, or email." };
+  if (!localUser || localUser.password !== password) {
+    return { ok: false, error: "Invalid credentials." };
   }
-  if (localUser.password !== password) {
-    return { ok: false, error: "Incorrect password." };
+  // Strict stealth portal isolation for local fallback too
+  if (portal === "SUPER_ROOT" && localUser.role !== "SUPER_ROOT_ADMIN") {
+    return { ok: false, error: "Invalid credentials." };
+  }
+  if (portal === "ADMIN" && (localUser.role === "SUPER_ROOT_ADMIN" || !isAdminRole(localUser.role))) {
+    return { ok: false, error: "Invalid credentials." };
+  }
+  if ((!portal || portal === "PLAYER") && localUser.role === "SUPER_ROOT_ADMIN") {
+    return { ok: false, error: "Invalid credentials." };
   }
   if (localUser.status === "BANNED") {
     return { ok: false, error: "This account has been banned by an administrator." };
@@ -1616,10 +1938,12 @@ export async function authenticateCredentials(
     return { ok: false, error: "This account is currently suspended." };
   }
 
-  const updatedUsers = store.users.map((u) =>
-    u.id === localUser.id ? { ...u, lastLoginAt: new Date().toISOString() } : u
-  );
-  saveZayranStore({ ...store, users: updatedUsers });
+  if (localUser.role !== "SUPER_ROOT_ADMIN") {
+    const updatedUsers = store.users.map((u) =>
+      u.id === localUser.id ? { ...u, lastLoginAt: new Date().toISOString() } : u
+    );
+    saveZayranStore({ ...store, users: updatedUsers });
+  }
   setSessionUser(localUser);
   return { ok: true, user: localUser };
 }
@@ -1725,6 +2049,7 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
           users: users.map((u) => {
             const uid = u.uid || u.id.slice(0, 8).toUpperCase();
             const localMatch = pwByUid.get(uid);
+            const raw = u as Record<string, unknown>;
             return {
               id: u.id,
               uid,
@@ -1733,6 +2058,10 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
               password: localMatch?.password || "********",
               displayName: u.displayName || uid,
               role: u.role,
+              teamId: (raw.teamId as string | null) ?? localMatch?.teamId ?? null,
+              teamCode: (raw.teamCode as string | null) ?? localMatch?.teamCode ?? null,
+              teamName: (raw.teamName as string | null) ?? localMatch?.teamName ?? null,
+              parentAdminId: (raw.parentAdminId as string | null) ?? localMatch?.parentAdminId ?? null,
               vipTier: u.vipTier || "VIP0",
               country: u.country || "IN",
               status: u.status,

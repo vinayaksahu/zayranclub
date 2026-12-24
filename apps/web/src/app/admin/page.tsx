@@ -19,8 +19,11 @@ import {
   CheckCircle2,
   PanelLeftClose,
   PanelLeftOpen,
+  Building2,
 } from "lucide-react";
 import {
+  AdminTeam,
+  INITIAL_TEAMS,
   ManagedGame,
   PlatformConfig,
   PopupConfig,
@@ -30,8 +33,10 @@ import {
   ZayranStoreState,
   ZayranUser,
   appendAuditLog,
+  getScopedStoreForUser,
   getSessionUser,
   isAdminRole,
+  isRootAdminRole,
   loadZayranStore,
   resetZayranStore,
   saveZayranStore,
@@ -47,9 +52,11 @@ import { AdminGamesSection } from "@/components/admin/AdminGamesSection";
 import { AdminPromotionsSection } from "@/components/admin/AdminPromotionsSection";
 import { AdminSettingsSection } from "@/components/admin/AdminSettingsSection";
 import { AdminLogsSupportSection } from "@/components/admin/AdminLogsSupportSection";
+import { AdminTeamsSection } from "@/components/admin/AdminTeamsSection";
 
 type AdminTab =
   | "dashboard"
+  | "teams"
   | "users"
   | "deposits"
   | "withdrawals"
@@ -126,8 +133,10 @@ export default function AdminPage() {
     );
   }
 
-  const pendingDepCount = store.deposits.filter((d) => d.status === "PENDING").length;
-  const pendingWdrCount = store.withdrawals.filter((w) => w.status === "PENDING").length;
+  const isRoot = isRootAdminRole(adminUser.role);
+  const viewStore = getScopedStoreForUser(store, adminUser);
+  const pendingDepCount = viewStore.deposits.filter((d) => d.status === "PENDING").length;
+  const pendingWdrCount = viewStore.withdrawals.filter((w) => w.status === "PENDING").length;
 
   const navGroups: {
     group: string;
@@ -137,6 +146,7 @@ export default function AdminPage() {
       group: "Overview",
       items: [
         { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+        ...(isRoot ? [{ id: "teams" as AdminTab, label: "Parallel Teams", icon: Building2 }] : []),
         { id: "users", label: "User Management", icon: Users },
       ],
     },
@@ -176,6 +186,156 @@ export default function AdminPage() {
   };
 
   // --- Store Mutations ---
+  const handleCreateTeam = (payload: {
+    code: string;
+    name: string;
+    adminPassword: string;
+    financePassword: string;
+    supportPassword: string;
+  }) => {
+    if (!isRoot) return;
+    const teamId = `team-${payload.code.toLowerCase()}`;
+    const slug = payload.code.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const existingTeams = store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS;
+    if (existingTeams.some((t) => t.code === payload.code)) {
+      notify(`Team code ${payload.code} already exists.`);
+      return;
+    }
+    const adminId = `adm-${slug}-01`;
+    const newTeam: AdminTeam = {
+      id: teamId,
+      code: payload.code,
+      name: payload.name,
+      ownerAdminId: adminId,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    const now = new Date().toISOString();
+    const newAccounts: ZayranUser[] = [
+      {
+        id: adminId,
+        uid: payload.code,
+        phone: null,
+        email: `${slug}.admin@zayran.club`,
+        password: payload.adminPassword,
+        displayName: `${payload.name} Admin`,
+        role: "ADMIN",
+        teamId,
+        teamCode: payload.code,
+        teamName: payload.name,
+        vipTier: "VIP5",
+        country: "AE",
+        status: "ACTIVE",
+        balance: 100000,
+        locked: 0,
+        referralCode: `REF_${payload.code}`,
+        twoFactorEnabled: true,
+        totalWager: 0,
+        totalDeposits: 0,
+        totalWithdrawals: 0,
+        referralsCount: 0,
+        createdAt: now,
+        lastLoginAt: now,
+      },
+      {
+        id: `adm-${slug}-fin`,
+        uid: `FIN_${payload.code}`,
+        phone: null,
+        email: `${slug}.finance@zayran.club`,
+        password: payload.financePassword,
+        displayName: `${payload.name} Finance Controller`,
+        role: "FINANCE_ADMIN",
+        teamId,
+        teamCode: payload.code,
+        teamName: payload.name,
+        parentAdminId: adminId,
+        vipTier: "VIP4",
+        country: "AE",
+        status: "ACTIVE",
+        balance: 25000,
+        locked: 0,
+        referralCode: `REF_FIN_${payload.code}`,
+        twoFactorEnabled: true,
+        totalWager: 0,
+        totalDeposits: 0,
+        totalWithdrawals: 0,
+        referralsCount: 0,
+        createdAt: now,
+        lastLoginAt: now,
+      },
+      {
+        id: `adm-${slug}-sup`,
+        uid: `SUP_${payload.code}`,
+        phone: null,
+        email: `${slug}.support@zayran.club`,
+        password: payload.supportPassword,
+        displayName: `${payload.name} Support Lead`,
+        role: "SUPPORT_ADMIN",
+        teamId,
+        teamCode: payload.code,
+        teamName: payload.name,
+        parentAdminId: adminId,
+        vipTier: "VIP3",
+        country: "AE",
+        status: "ACTIVE",
+        balance: 10000,
+        locked: 0,
+        referralCode: `REF_SUP_${payload.code}`,
+        twoFactorEnabled: true,
+        totalWager: 0,
+        totalDeposits: 0,
+        totalWithdrawals: 0,
+        referralsCount: 0,
+        createdAt: now,
+        lastLoginAt: now,
+      },
+    ];
+    const next: ZayranStoreState = {
+      ...store,
+      teams: [...existingTeams, newTeam],
+      users: [...newAccounts, ...store.users],
+      auditLogs: appendAuditLog(
+        store,
+        "TEAM_CREATED",
+        newTeam.code,
+        `Provisioned isolated team ${newTeam.name} with Admin, Finance Controller & Support Lead`,
+        adminUser
+      ),
+    };
+    saveZayranStore(next);
+    setStore(next);
+    tryApiFetch("/admin/teams", {
+      method: "POST",
+      token: getToken(),
+      body: JSON.stringify(payload),
+    });
+    notify(`Created isolated team ${newTeam.code} (Admin + Finance + Support)`);
+  };
+
+  const handleToggleTeam = (teamId: string, isActive: boolean) => {
+    if (!isRoot) return;
+    const existingTeams = store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS;
+    const next: ZayranStoreState = {
+      ...store,
+      teams: existingTeams.map((t) => (t.id === teamId ? { ...t, isActive } : t)),
+      auditLogs: appendAuditLog(
+        store,
+        "TEAM_UPDATED",
+        teamId,
+        `Set team status to ${isActive ? "ACTIVE" : "DISABLED"}`,
+        adminUser
+      ),
+    };
+    saveZayranStore(next);
+    setStore(next);
+    tryApiFetch(`/admin/teams/${teamId}`, {
+      method: "PATCH",
+      token: getToken(),
+      body: JSON.stringify({ isActive }),
+    });
+    notify(`Team ${isActive ? "enabled" : "paused"}`);
+  };
+
   const handleCreateUser = (payload: {
     uid: string;
     phone: string;
@@ -195,6 +355,10 @@ export default function AdminPage() {
       password: payload.password,
       displayName: payload.displayName,
       role: payload.role,
+      teamId: isRoot ? null : adminUser.teamId || null,
+      teamCode: isRoot ? null : adminUser.teamCode || null,
+      teamName: isRoot ? null : adminUser.teamName || null,
+      parentAdminId: adminUser.id,
       vipTier: payload.vipTier,
       country: payload.country || "IN",
       status: "ACTIVE",
@@ -937,7 +1101,7 @@ export default function AdminPage() {
         <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-[1440px] w-full mx-auto">
           {activeTab === "dashboard" && (
             <AdminDashboardSection
-              store={store}
+              store={viewStore}
               onNavigate={(tab) => setActiveTab(tab as AdminTab)}
               onQuickApproveDeposit={(id) => handleApproveDeposit(id)}
               onQuickRejectDeposit={(id) => handleRejectDeposit(id)}
@@ -946,9 +1110,17 @@ export default function AdminPage() {
             />
           )}
 
+          {activeTab === "teams" && isRoot && (
+            <AdminTeamsSection
+              store={viewStore}
+              onCreateTeam={handleCreateTeam}
+              onToggleTeam={handleToggleTeam}
+            />
+          )}
+
           {activeTab === "users" && (
             <AdminUsersSection
-              store={store}
+              store={viewStore}
               onCreateUser={handleCreateUser}
               onUpdateUser={handleUpdateUser}
               onAdjustWallet={handleAdjustWallet}
@@ -959,7 +1131,7 @@ export default function AdminPage() {
           {activeTab === "deposits" && (
             <AdminFinanceSection
               mode="deposits"
-              store={store}
+              store={viewStore}
               onApprove={handleApproveDeposit}
               onReject={handleRejectDeposit}
               onCreateSimulated={(p) => handleSimulateFinance("deposits", p)}
@@ -969,7 +1141,7 @@ export default function AdminPage() {
           {activeTab === "withdrawals" && (
             <AdminFinanceSection
               mode="withdrawals"
-              store={store}
+              store={viewStore}
               onApprove={handleApproveWithdrawal}
               onReject={handleRejectWithdrawal}
               onCreateSimulated={(p) => handleSimulateFinance("withdrawals", p)}
@@ -978,7 +1150,7 @@ export default function AdminPage() {
 
           {activeTab === "games" && (
             <AdminGamesSection
-              store={store}
+              store={viewStore}
               onUpdateGame={handleUpdateGame}
               onCreateGame={handleCreateGame}
             />
@@ -986,15 +1158,15 @@ export default function AdminPage() {
 
           {activeTab === "promotions" && (
             <AdminPromotionsSection
-              promotions={store.promotions}
+              promotions={viewStore.promotions}
               onSavePromotions={handleSavePromotions}
             />
           )}
 
           {activeTab === "settings" && (
             <AdminSettingsSection
-              platform={store.platform}
-              popup={store.popup}
+              platform={viewStore.platform}
+              popup={viewStore.popup}
               onSaveSettings={handleSaveSettings}
               onResetDemoData={handleResetDemo}
             />
@@ -1002,7 +1174,7 @@ export default function AdminPage() {
 
           {activeTab === "logs" && (
             <AdminLogsSupportSection
-              store={store}
+              store={viewStore}
               onReplyTicket={handleReplyTicket}
               onBroadcast={handleBroadcast}
             />
