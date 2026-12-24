@@ -319,8 +319,8 @@ export class AdminService {
 
     const adminUser = await this.prisma.user.create({
       data: {
-        uid: code,
-        email: `${slug}.admin@zayran.club`,
+        uid: slug,
+        email: `${slug}admin@zayran.club`,
         passwordHash: adminHash,
         roleId: adminRole.id,
         teamId: team.id,
@@ -334,30 +334,30 @@ export class AdminService {
 
     const finUser = await this.prisma.user.create({
       data: {
-        uid: `FIN_${code}`,
-        email: `${slug}.finance@zayran.club`,
+        uid: `${slug}finance`,
+        email: `${slug}finance@zayran.club`,
         passwordHash: finHash,
         roleId: finRole.id,
         teamId: team.id,
         parentAdminId: adminUser.id,
         status: 'ACTIVE',
         twoFactorEnabled: true,
-        profile: { create: { displayName: `${body.name || code} Finance`, vipTier: 'VIP4', country: 'AE' } },
+        profile: { create: { displayName: `${body.name || code} Finance Controller`, vipTier: 'VIP4', country: 'AE' } },
         wallet: { create: { balance: 25000, locked: 0 } },
       },
     });
 
     const supUser = await this.prisma.user.create({
       data: {
-        uid: `SUP_${code}`,
-        email: `${slug}.support@zayran.club`,
+        uid: `${slug}support`,
+        email: `${slug}support@zayran.club`,
         passwordHash: supHash,
         roleId: supRole.id,
         teamId: team.id,
         parentAdminId: adminUser.id,
         status: 'ACTIVE',
         twoFactorEnabled: true,
-        profile: { create: { displayName: `${body.name || code} Support`, vipTier: 'VIP3', country: 'AE' } },
+        profile: { create: { displayName: `${body.name || code} Support Lead`, vipTier: 'VIP3', country: 'AE' } },
         wallet: { create: { balance: 10000, locked: 0 } },
       },
     });

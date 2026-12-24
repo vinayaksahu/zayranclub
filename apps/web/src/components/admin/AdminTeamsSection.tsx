@@ -91,7 +91,7 @@ export function AdminTeamsSection({
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="e.g. DF_TEAM_D"
+                placeholder="e.g. ROHAN"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono uppercase focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -103,7 +103,7 @@ export function AdminTeamsSection({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Team Delta"
+                placeholder="e.g. Rohan"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-amber-500"
               />
             </div>

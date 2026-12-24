@@ -5,16 +5,16 @@ const crypto = require('crypto');
 const prisma = new PrismaClient();
 
 const DUMMY_USERS = [
-  { uid: 'ZC1001', phone: '9000000001', email: 'user1@zayran.demo', pw: 'Zayran@101', name: 'Aarav Sharma', vip: 'VIP3', country: 'IN', balance: 25400, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
-  { uid: 'ZC1002', phone: '9000000002', email: 'user2@zayran.demo', pw: 'Zayran@102', name: 'Zoya Khan', vip: 'VIP4', country: 'AE', balance: 48950, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
-  { uid: 'ZC1003', phone: '9000000003', email: 'user3@zayran.demo', pw: 'Zayran@103', name: 'Rohan Verma', vip: 'VIP1', country: 'IN', balance: 8250, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
-  { uid: 'ZC1004', phone: '9000000004', email: 'user4@zayran.demo', pw: 'Zayran@104', name: 'Meera Nair', vip: 'VIP2', country: 'IN', balance: 15750, status: 'ACTIVE', teamCode: 'DF_TEAM_A' },
-  { uid: 'ZC1005', phone: '9000000005', email: 'user5@zayran.demo', pw: 'Zayran@105', name: 'Kabir Patel', vip: 'VIP5', country: 'AE', balance: 84200, status: 'ACTIVE', teamCode: 'DF_TEAM_B' },
-  { uid: 'ZC1006', phone: '9000000006', email: 'user6@zayran.demo', pw: 'Zayran@106', name: 'Ananya Roy', vip: 'VIP2', country: 'IN', balance: 12300, status: 'ACTIVE', teamCode: 'DF_TEAM_B' },
-  { uid: 'ZC1007', phone: '9000000007', email: 'user7@zayran.demo', pw: 'Zayran@107', name: 'Vikram Singh', vip: 'VIP1', country: 'IN', balance: 4600, status: 'SUSPENDED', teamCode: 'DF_TEAM_B' },
-  { uid: 'ZC1008', phone: '9000000008', email: 'user8@zayran.demo', pw: 'Zayran@108', name: 'Fatima Al-Mansoor', vip: 'VIP4', country: 'AE', balance: 62100, status: 'ACTIVE', teamCode: 'DF_TEAM_C' },
-  { uid: 'ZC1009', phone: '9000000009', email: 'user9@zayran.demo', pw: 'Zayran@109', name: 'Dev Malhotra', vip: 'VIP0', country: 'IN', balance: 1950, status: 'ACTIVE', teamCode: 'DF_TEAM_C' },
-  { uid: 'ZC1010', phone: '9000000010', email: 'user10@zayran.demo', pw: 'Zayran@110', name: 'Sana Sheikh', vip: 'VIP1', country: 'IN', balance: 320, status: 'BANNED', teamCode: 'DF_TEAM_C' },
+  { uid: 'ZC1001', phone: '9000000001', email: 'user1@zayran.demo', pw: 'Zayran@101', name: 'Aarav Sharma', vip: 'VIP3', country: 'IN', balance: 25400, status: 'ACTIVE', teamCode: 'ARJUN' },
+  { uid: 'ZC1002', phone: '9000000002', email: 'user2@zayran.demo', pw: 'Zayran@102', name: 'Zoya Khan', vip: 'VIP4', country: 'AE', balance: 48950, status: 'ACTIVE', teamCode: 'ARJUN' },
+  { uid: 'ZC1003', phone: '9000000003', email: 'user3@zayran.demo', pw: 'Zayran@103', name: 'Rohan Verma', vip: 'VIP1', country: 'IN', balance: 8250, status: 'ACTIVE', teamCode: 'ARJUN' },
+  { uid: 'ZC1004', phone: '9000000004', email: 'user4@zayran.demo', pw: 'Zayran@104', name: 'Meera Nair', vip: 'VIP2', country: 'IN', balance: 15750, status: 'ACTIVE', teamCode: 'ARJUN' },
+  { uid: 'ZC1005', phone: '9000000005', email: 'user5@zayran.demo', pw: 'Zayran@105', name: 'Kabir Patel', vip: 'VIP5', country: 'AE', balance: 84200, status: 'ACTIVE', teamCode: 'NILU' },
+  { uid: 'ZC1006', phone: '9000000006', email: 'user6@zayran.demo', pw: 'Zayran@106', name: 'Ananya Roy', vip: 'VIP2', country: 'IN', balance: 12300, status: 'ACTIVE', teamCode: 'NILU' },
+  { uid: 'ZC1007', phone: '9000000007', email: 'user7@zayran.demo', pw: 'Zayran@107', name: 'Vikram Singh', vip: 'VIP1', country: 'IN', balance: 4600, status: 'SUSPENDED', teamCode: 'NILU' },
+  { uid: 'ZC1008', phone: '9000000008', email: 'user8@zayran.demo', pw: 'Zayran@108', name: 'Fatima Al-Mansoor', vip: 'VIP4', country: 'AE', balance: 62100, status: 'ACTIVE', teamCode: 'AKASH' },
+  { uid: 'ZC1009', phone: '9000000009', email: 'user9@zayran.demo', pw: 'Zayran@109', name: 'Dev Malhotra', vip: 'VIP0', country: 'IN', balance: 1950, status: 'ACTIVE', teamCode: 'AKASH' },
+  { uid: 'ZC1010', phone: '9000000010', email: 'user10@zayran.demo', pw: 'Zayran@110', name: 'Sana Sheikh', vip: 'VIP1', country: 'IN', balance: 320, status: 'BANNED', teamCode: 'AKASH' },
 ];
 
 const SUPER_ROOT_ACCOUNT = {
@@ -29,24 +29,24 @@ const SUPER_ROOT_ACCOUNT = {
 };
 
 const TEAMS_SEED = [
-  { code: 'DF_TEAM_A', name: 'Team Alpha (DF_TEAM_A)' },
-  { code: 'DF_TEAM_B', name: 'Team Beta (DF_TEAM_B)' },
-  { code: 'DF_TEAM_C', name: 'Team Gamma (DF_TEAM_C)' },
+  { code: 'ARJUN', legacyCode: 'DF_TEAM_A', name: 'Arjun' },
+  { code: 'NILU', legacyCode: 'DF_TEAM_B', name: 'Nilu' },
+  { code: 'AKASH', legacyCode: 'DF_TEAM_C', name: 'Akash' },
 ];
 
 const ADMIN_ACCOUNTS = [
-  // Team A
-  { uid: 'DF_TEAM_A', phone: '9999990011', email: 'teama.admin@zayran.club', pw: 'TeamA@2026', name: 'Team A Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'DF_TEAM_A' },
-  { uid: 'FIN_TEAM_A', phone: '9999990012', email: 'teama.finance@zayran.club', pw: 'FinA@2026', name: 'Team A Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'DF_TEAM_A', parentUid: 'DF_TEAM_A' },
-  { uid: 'SUP_TEAM_A', phone: '9999990013', email: 'teama.support@zayran.club', pw: 'SupA@2026', name: 'Team A Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'DF_TEAM_A', parentUid: 'DF_TEAM_A' },
-  // Team B
-  { uid: 'DF_TEAM_B', phone: '9999990021', email: 'teamb.admin@zayran.club', pw: 'TeamB@2026', name: 'Team B Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'DF_TEAM_B' },
-  { uid: 'FIN_TEAM_B', phone: '9999990022', email: 'teamb.finance@zayran.club', pw: 'FinB@2026', name: 'Team B Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'DF_TEAM_B', parentUid: 'DF_TEAM_B' },
-  { uid: 'SUP_TEAM_B', phone: '9999990023', email: 'teamb.support@zayran.club', pw: 'SupB@2026', name: 'Team B Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'DF_TEAM_B', parentUid: 'DF_TEAM_B' },
-  // Team C
-  { uid: 'DF_TEAM_C', phone: '9999990031', email: 'teamc.admin@zayran.club', pw: 'TeamC@2026', name: 'Team C Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'DF_TEAM_C' },
-  { uid: 'FIN_TEAM_C', phone: '9999990032', email: 'teamc.finance@zayran.club', pw: 'FinC@2026', name: 'Team C Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'DF_TEAM_C', parentUid: 'DF_TEAM_C' },
-  { uid: 'SUP_TEAM_C', phone: '9999990033', email: 'teamc.support@zayran.club', pw: 'SupC@2026', name: 'Team C Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'DF_TEAM_C', parentUid: 'DF_TEAM_C' },
+  // Arjun
+  { uid: 'arjun', legacyUid: 'DF_TEAM_A', phone: '9999990011', email: 'arjunadmin@zayran.club', pw: 'arjunadmin@123', name: 'Arjun Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'ARJUN' },
+  { uid: 'arjunfinance', legacyUid: 'FIN_TEAM_A', phone: '9999990012', email: 'arjunfinance@zayran.club', pw: 'arjunfinance@123', name: 'Arjun Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'ARJUN', parentUid: 'arjun' },
+  { uid: 'arjunsupport', legacyUid: 'SUP_TEAM_A', phone: '9999990013', email: 'arjunsupport@zayran.club', pw: 'arjunsupport@123', name: 'Arjun Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'ARJUN', parentUid: 'arjun' },
+  // Nilu
+  { uid: 'nilu', legacyUid: 'DF_TEAM_B', phone: '9999990021', email: 'niluadmin@zayran.club', pw: 'niluadmin@123', name: 'Nilu Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'NILU' },
+  { uid: 'nilufinance', legacyUid: 'FIN_TEAM_B', phone: '9999990022', email: 'nilufinance@zayran.club', pw: 'nilufinance@123', name: 'Nilu Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'NILU', parentUid: 'nilu' },
+  { uid: 'nilusupport', legacyUid: 'SUP_TEAM_B', phone: '9999990023', email: 'nilusupport@zayran.club', pw: 'nilusupport@123', name: 'Nilu Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'NILU', parentUid: 'nilu' },
+  // Akash
+  { uid: 'akash', legacyUid: 'DF_TEAM_C', phone: '9999990031', email: 'akashadmin@zayran.club', pw: 'akashadmin@123', name: 'Akash Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'AKASH' },
+  { uid: 'akashfinance', legacyUid: 'FIN_TEAM_C', phone: '9999990032', email: 'akashfinance@zayran.club', pw: 'akashfinance@123', name: 'Akash Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'AKASH', parentUid: 'akash' },
+  { uid: 'akashsupport', legacyUid: 'SUP_TEAM_C', phone: '9999990033', email: 'akashsupport@zayran.club', pw: 'akashsupport@123', name: 'Akash Support Lead', role: 'SUPPORT_ADMIN', vip: 'VIP3', balance: 10000, teamCode: 'AKASH', parentUid: 'akash' },
 ];
 
 const GAMES_SEED = [
@@ -196,14 +196,28 @@ async function main() {
     SUPPORT_ADMIN: await upsertRole('SUPPORT_ADMIN', 'Team-scoped customer support & user moderation'),
   };
 
-  // Seed parallel teams
+  // Seed parallel teams (migrate legacy DF_TEAM_A/B/C in-place if present)
   const teamsByCode = {};
   for (const t of TEAMS_SEED) {
-    teamsByCode[t.code] = await prisma.adminTeam.upsert({
-      where: { code: t.code },
-      update: { name: t.name, isActive: true },
-      create: { code: t.code, name: t.name, isActive: true },
-    });
+    const existingByNew = await prisma.adminTeam.findUnique({ where: { code: t.code } });
+    const existingByOld = t.legacyCode
+      ? await prisma.adminTeam.findUnique({ where: { code: t.legacyCode } })
+      : null;
+    if (existingByNew) {
+      teamsByCode[t.code] = await prisma.adminTeam.update({
+        where: { id: existingByNew.id },
+        data: { name: t.name, isActive: true },
+      });
+    } else if (existingByOld) {
+      teamsByCode[t.code] = await prisma.adminTeam.update({
+        where: { id: existingByOld.id },
+        data: { code: t.code, name: t.name, isActive: true },
+      });
+    } else {
+      teamsByCode[t.code] = await prisma.adminTeam.create({
+        data: { code: t.code, name: t.name, isActive: true },
+      });
+    }
   }
 
   // Seed Super Root Admin (stealth, no team)
@@ -245,12 +259,12 @@ async function main() {
     });
   }
 
-  // Preserve existing primary test user (9399154277) if present -> assign to DF_TEAM_A
+  // Preserve existing primary test user (9399154277) if present -> assign to ARJUN
   const existingMain = await prisma.user.findUnique({ where: { phone: '9399154277' } });
   if (existingMain) {
     await prisma.user.update({
       where: { id: existingMain.id },
-      data: { uid: existingMain.uid || 'ZC1000', teamId: existingMain.teamId || teamsByCode.DF_TEAM_A.id },
+      data: { uid: existingMain.uid || 'ZC1000', teamId: existingMain.teamId || teamsByCode.ARJUN.id },
     });
   }
 
@@ -262,7 +276,14 @@ async function main() {
     const passwordHash = await bcrypt.hash(adm.pw, 10);
     const parentId = adm.parentUid ? adminIdByUid[adm.parentUid] || null : null;
     const existing = await prisma.user.findFirst({
-      where: { OR: [{ email: adm.email }, { uid: adm.uid }, { phone: adm.phone }] },
+      where: {
+        OR: [
+          { email: adm.email },
+          { uid: adm.uid },
+          ...(adm.legacyUid ? [{ uid: adm.legacyUid }] : []),
+          { phone: adm.phone },
+        ],
+      },
     });
     let user;
     if (existing) {
@@ -278,6 +299,12 @@ async function main() {
           parentAdminId: parentId,
           status: 'ACTIVE',
           twoFactorEnabled: true,
+          profile: {
+            upsert: {
+              create: { displayName: adm.name, vipTier: adm.vip, country: 'AE' },
+              update: { displayName: adm.name },
+            },
+          },
         },
       });
     } else {
