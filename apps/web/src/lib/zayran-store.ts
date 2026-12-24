@@ -324,6 +324,32 @@ export const SUPER_ROOT_ACCOUNT: ZayranUser = {
 };
 
 export const ADMIN_CREDENTIALS: ZayranUser[] = [
+  // Primary Admin alias (Arjun team)
+  {
+    id: "adm-primary-01",
+    uid: "admin",
+    phone: "9999990001",
+    email: "admin@zayran.club",
+    password: "Zayran@2026",
+    displayName: "Zayran Admin",
+    role: "ADMIN",
+    teamId: "team-arjun",
+    teamCode: "ARJUN",
+    teamName: "Arjun",
+    vipTier: "VIP5",
+    country: "AE",
+    status: "ACTIVE",
+    balance: 100000,
+    locked: 0,
+    referralCode: "REF_ADMIN",
+    twoFactorEnabled: true,
+    totalWager: 0,
+    totalDeposits: 0,
+    totalWithdrawals: 0,
+    referralsCount: 0,
+    createdAt: "2026-11-01T08:00:00Z",
+    lastLoginAt: "2026-12-16T14:50:00Z",
+  },
   // Arjun
   {
     id: "adm-arjun-01",

@@ -35,6 +35,8 @@ const TEAMS_SEED = [
 ];
 
 const ADMIN_ACCOUNTS = [
+  // Primary Admin alias (Arjun team)
+  { uid: 'admin', legacyUid: 'ADMIN01', phone: '9999990001', email: 'admin@zayran.club', pw: 'Zayran@2026', name: 'Zayran Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'ARJUN' },
   // Arjun
   { uid: 'arjun', legacyUid: 'DF_TEAM_A', phone: '9999990011', email: 'arjunadmin@zayran.club', pw: 'arjunadmin@123', name: 'Arjun Admin', role: 'ADMIN', vip: 'VIP5', balance: 100000, teamCode: 'ARJUN' },
   { uid: 'arjunfinance', legacyUid: 'FIN_TEAM_A', phone: '9999990012', email: 'arjunfinance@zayran.club', pw: 'arjunfinance@123', name: 'Arjun Finance Controller', role: 'FINANCE_ADMIN', vip: 'VIP4', balance: 25000, teamCode: 'ARJUN', parentUid: 'arjun' },
