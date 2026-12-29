@@ -1621,7 +1621,8 @@ export function loadZayranStore(): ZayranStoreState {
       parsed.users && parsed.users.length > 0 ? parsed.users : defaults.users
     ).map((u) => {
       if (u.teamId || u.role === "SUPER_ROOT_ADMIN") return u;
-      const mapped = DEFAULT_TEAM_BY_UID[u.uid];
+      const mapped =
+        DEFAULT_TEAM_BY_UID[u.uid] || DEFAULT_TEAM_BY_UID[u.uid?.toLowerCase()];
       if (!mapped) return u;
       return { ...u, teamId: mapped.id, teamCode: mapped.code, teamName: mapped.name };
     });
@@ -1871,14 +1872,27 @@ export function isAdminRole(role?: string | null): boolean {
 }
 
 const DEFAULT_TEAM_BY_UID: Record<string, { id: string; code: string; name: string }> = {
+  // Primary admin alias & Arjun branch
+  admin: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
+  arjun: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
+  arjunfinance: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
+  arjunsupport: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
   ZC1000: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
   ZC1001: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
   ZC1002: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
   ZC1003: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
   ZC1004: { id: "team-arjun", code: "ARJUN", name: "Arjun" },
+  // Nilu branch
+  nilu: { id: "team-nilu", code: "NILU", name: "Nilu" },
+  nilufinance: { id: "team-nilu", code: "NILU", name: "Nilu" },
+  nilusupport: { id: "team-nilu", code: "NILU", name: "Nilu" },
   ZC1005: { id: "team-nilu", code: "NILU", name: "Nilu" },
   ZC1006: { id: "team-nilu", code: "NILU", name: "Nilu" },
   ZC1007: { id: "team-nilu", code: "NILU", name: "Nilu" },
+  // Akash branch
+  akash: { id: "team-akash", code: "AKASH", name: "Akash" },
+  akashfinance: { id: "team-akash", code: "AKASH", name: "Akash" },
+  akashsupport: { id: "team-akash", code: "AKASH", name: "Akash" },
   ZC1008: { id: "team-akash", code: "AKASH", name: "Akash" },
   ZC1009: { id: "team-akash", code: "AKASH", name: "Akash" },
   ZC1010: { id: "team-akash", code: "AKASH", name: "Akash" },
@@ -1894,14 +1908,19 @@ export function getScopedStoreForUser(
       teams: store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS,
     };
   }
-  const actorTeamId = actor.teamId || DEFAULT_TEAM_BY_UID[actor.uid]?.id || null;
-  const actorTeamCode = actor.teamCode || DEFAULT_TEAM_BY_UID[actor.uid]?.code || null;
+  const actorMap =
+    DEFAULT_TEAM_BY_UID[actor.uid] || DEFAULT_TEAM_BY_UID[actor.uid?.toLowerCase()];
+  const actorTeamId = actor.teamId || actorMap?.id || null;
+  const actorTeamCode = actor.teamCode || actorMap?.code || null;
 
   const isInTeam = (u: ZayranUser) => {
     if (u.role === "SUPER_ROOT_ADMIN") return false;
+    if (u.id === actor.id) return true;
+    if (u.parentAdminId && u.parentAdminId === actor.id) return true;
     if (actorTeamId && u.teamId === actorTeamId) return true;
     if (actorTeamCode && u.teamCode === actorTeamCode) return true;
-    const mapped = DEFAULT_TEAM_BY_UID[u.uid];
+    const mapped =
+      DEFAULT_TEAM_BY_UID[u.uid] || DEFAULT_TEAM_BY_UID[u.uid?.toLowerCase()];
     if (mapped && (mapped.id === actorTeamId || mapped.code === actorTeamCode)) return true;
     return false;
   };
