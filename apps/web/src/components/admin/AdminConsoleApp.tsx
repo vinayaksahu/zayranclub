@@ -226,6 +226,12 @@ export function AdminConsoleApp({ mode = "ADMIN" }: { mode?: "SUPER_ROOT" | "ADM
     setEnteredBranch(null);
     setActiveTab("dashboard");
     setSessionUser(null);
+    const loginTarget =
+      mode === "SUPER_ROOT" ? PORTAL_PATHS.superRootLogin : PORTAL_PATHS.adminLogin;
+    if (typeof window !== "undefined") {
+      window.location.replace(loginTarget);
+      return;
+    }
     setAdminUser(null);
   };
 
