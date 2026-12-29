@@ -32,6 +32,7 @@ import {
   UserRole,
   ZayranStoreState,
   ZayranUser,
+  apiFetch,
   appendAuditLog,
   getScopedStoreForUser,
   getSessionUser,
@@ -42,7 +43,6 @@ import {
   saveZayranStore,
   setSessionUser,
   syncAdminStoreFromApi,
-  tryApiFetch,
 } from "@/lib/zayran-store";
 import { AdminAuthGate } from "@/components/admin/AdminAuthGate";
 import { AdminDashboardSection } from "@/components/admin/AdminDashboardSection";
@@ -90,9 +90,10 @@ export default function AdminPage() {
 
     try {
       const raw = localStorage.getItem("zayran_user");
-      const token = raw ? (JSON.parse(raw).accessToken as string | undefined) : undefined;
+      const parsed = raw ? JSON.parse(raw) : null;
+      const token = parsed?.accessToken as string | undefined;
       if (token) {
-        syncAdminStoreFromApi(token).then((synced) => {
+        syncAdminStoreFromApi(token, isRootAdminRole(parsed?.role)).then((synced) => {
           if (synced) setStore(synced);
         });
       }
@@ -120,11 +121,12 @@ export default function AdminPage() {
     return (
       <AdminAuthGate
         onSuccess={(user) => {
+          setActiveTab("dashboard");
           setAdminUser(user);
           setStore(loadZayranStore());
           const token = getToken();
           if (token) {
-            syncAdminStoreFromApi(token).then((synced) => {
+            syncAdminStoreFromApi(token, isRootAdminRole(user.role)).then((synced) => {
               if (synced) setStore(synced);
             });
           }
@@ -134,6 +136,15 @@ export default function AdminPage() {
   }
 
   const isRoot = isRootAdminRole(adminUser.role);
+  const canManageTeams = isRoot;
+  const canApproveFinance =
+    isRoot || adminUser.role === "ADMIN" || adminUser.role === "SUPER_ADMIN" || adminUser.role === "FINANCE_ADMIN";
+  const canManageGames =
+    isRoot || adminUser.role === "ADMIN" || adminUser.role === "SUPER_ADMIN";
+  const canManagePromos =
+    isRoot || adminUser.role === "ADMIN" || adminUser.role === "SUPER_ADMIN";
+  const canManageSettings =
+    isRoot || adminUser.role === "ADMIN" || adminUser.role === "SUPER_ADMIN" || adminUser.role === "FINANCE_ADMIN";
   const viewStore = getScopedStoreForUser(store, adminUser);
   const pendingDepCount = viewStore.deposits.filter((d) => d.status === "PENDING").length;
   const pendingWdrCount = viewStore.withdrawals.filter((w) => w.status === "PENDING").length;
@@ -146,7 +157,7 @@ export default function AdminPage() {
       group: "Overview",
       items: [
         { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-        ...(isRoot ? [{ id: "teams" as AdminTab, label: "Parallel Teams", icon: Building2 }] : []),
+        ...(canManageTeams ? [{ id: "teams" as AdminTab, label: "Parallel Teams", icon: Building2 }] : []),
         { id: "users", label: "User Management", icon: Users },
       ],
     },
@@ -157,17 +168,21 @@ export default function AdminPage() {
         { id: "withdrawals", label: "Withdrawal", icon: ArrowUpFromLine, badge: pendingWdrCount },
       ],
     },
-    {
-      group: "Games & Promos",
-      items: [
-        { id: "games", label: "Games Management", icon: Gamepad2 },
-        { id: "promotions", label: "Promotions", icon: Gift },
-      ],
-    },
+    ...(canManageGames || canManagePromos
+      ? [
+          {
+            group: "Games & Promos",
+            items: [
+              ...(canManageGames ? [{ id: "games" as AdminTab, label: "Games Management", icon: Gamepad2 }] : []),
+              ...(canManagePromos ? [{ id: "promotions" as AdminTab, label: "Promotions", icon: Gift }] : []),
+            ],
+          },
+        ]
+      : []),
     {
       group: "Config & Audit",
       items: [
-        { id: "settings", label: "Setting Config", icon: Settings },
+        ...(canManageSettings ? [{ id: "settings" as AdminTab, label: "Setting Config", icon: Settings }] : []),
         { id: "logs", label: "Logs & Support", icon: ScrollText },
       ],
     },
@@ -185,8 +200,14 @@ export default function AdminPage() {
     }
   };
 
+  const handleSignOut = () => {
+    setActiveTab("dashboard");
+    setSessionUser(null);
+    setAdminUser(null);
+  };
+
   // --- Store Mutations ---
-  const handleCreateTeam = (payload: {
+  const handleCreateTeam = async (payload: {
     code: string;
     name: string;
     adminPassword: string;
@@ -194,9 +215,29 @@ export default function AdminPage() {
     supportPassword: string;
   }) => {
     if (!isRoot) return;
+    const token = getToken();
+    const existingTeams = store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS;
+    if (token) {
+      const res = await apiFetch<{ team: AdminTeam }>("/admin/teams", {
+        method: "POST",
+        token,
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+      if (res.ok) {
+        const synced = await syncAdminStoreFromApi(token, true);
+        if (synced) {
+          setStore(synced);
+        }
+        notify(`Created isolated team ${res.data.team.code} (Admin + Finance + Support)`);
+        return;
+      }
+    }
     const teamId = `team-${payload.code.toLowerCase()}`;
     const slug = payload.code.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const existingTeams = store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS;
     if (existingTeams.some((t) => t.code === payload.code)) {
       notify(`Team code ${payload.code} already exists.`);
       return;
@@ -304,16 +345,23 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch("/admin/teams", {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify(payload),
-    });
     notify(`Created isolated team ${newTeam.code} (Admin + Finance + Support)`);
   };
 
-  const handleToggleTeam = (teamId: string, isActive: boolean) => {
+  const handleToggleTeam = async (teamId: string, isActive: boolean) => {
     if (!isRoot) return;
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/teams/${teamId}`, {
+        method: "PATCH",
+        token,
+        body: JSON.stringify({ isActive }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const existingTeams = store.teams && store.teams.length > 0 ? store.teams : INITIAL_TEAMS;
     const next: ZayranStoreState = {
       ...store,
@@ -328,15 +376,10 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/teams/${teamId}`, {
-      method: "PATCH",
-      token: getToken(),
-      body: JSON.stringify({ isActive }),
-    });
     notify(`Team ${isActive ? "enabled" : "paused"}`);
   };
 
-  const handleCreateUser = (payload: {
+  const handleCreateUser = async (payload: {
     uid: string;
     phone: string;
     email: string;
@@ -346,25 +389,59 @@ export default function AdminPage() {
     vipTier: string;
     country: string;
     initialBalance: number;
+    teamId?: string;
   }) => {
+    const token = getToken();
+    let createdId = `usr-${Date.now()}`;
+    let createdTeamCode = isRoot ? null : adminUser.teamCode || null;
+    let createdTeamName = isRoot ? null : adminUser.teamName || null;
+    let createdTeamId = isRoot ? payload.teamId || null : adminUser.teamId || null;
+    let createdRefCode = `ZAY${payload.uid}${Math.floor(10 + Math.random() * 89)}`;
+
+    if (token) {
+      const res = await apiFetch<{
+        id: string;
+        uid: string;
+        teamId?: string | null;
+        teamCode?: string | null;
+        teamName?: string | null;
+        referralCode?: string | null;
+      }>("/admin/users", {
+        method: "POST",
+        token,
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+      if (res.ok && res.data?.id) {
+        createdId = res.data.id;
+        createdTeamId = res.data.teamId ?? createdTeamId;
+        createdTeamCode = res.data.teamCode ?? createdTeamCode;
+        createdTeamName = res.data.teamName ?? createdTeamName;
+        createdRefCode = res.data.referralCode || createdRefCode;
+      }
+    }
+
     const newUser: ZayranUser = {
-      id: `usr-${Date.now()}`,
+      id: createdId,
       uid: payload.uid,
       phone: payload.phone || null,
       email: payload.email || null,
       password: payload.password,
       displayName: payload.displayName,
       role: payload.role,
-      teamId: isRoot ? null : adminUser.teamId || null,
-      teamCode: isRoot ? null : adminUser.teamCode || null,
-      teamName: isRoot ? null : adminUser.teamName || null,
+      teamId: createdTeamId,
+      teamCode: createdTeamCode,
+      teamName: createdTeamName,
       parentAdminId: adminUser.id,
       vipTier: payload.vipTier,
       country: payload.country || "IN",
       status: "ACTIVE",
       balance: payload.initialBalance,
       locked: 0,
-      referralCode: `ZAY${payload.uid}${Math.floor(10 + Math.random() * 89)}`,
+      referralCode: createdRefCode,
       twoFactorEnabled: isAdminRole(payload.role),
       totalWager: 0,
       totalDeposits: 0,
@@ -386,18 +463,25 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch("/admin/users", {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify(payload),
-    });
     notify(`Created account ${newUser.displayName} (${newUser.uid})`);
   };
 
-  const handleUpdateUser = (
+  const handleUpdateUser = async (
     userId: string,
     patch: Partial<Pick<ZayranUser, "status" | "vipTier" | "role" | "displayName" | "twoFactorEnabled">>
   ) => {
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/users/${userId}`, {
+        method: "PATCH",
+        token,
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const target = store.users.find((u) => u.id === userId);
     const next: ZayranStoreState = {
       ...store,
@@ -412,15 +496,10 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/users/${userId}`, {
-      method: "PATCH",
-      token: getToken(),
-      body: JSON.stringify(patch),
-    });
     notify(`Updated ${target?.displayName || userId}`);
   };
 
-  const handleAdjustWallet = (
+  const handleAdjustWallet = async (
     userId: string,
     direction: "CREDIT" | "DEBIT",
     amount: number,
@@ -428,11 +507,29 @@ export default function AdminPage() {
   ) => {
     const target = store.users.find((u) => u.id === userId);
     if (!target) return;
-    if (direction === "DEBIT" && target.balance < amount) {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      notify("Amount must be greater than zero.");
+      return;
+    }
+    let nextBalance = direction === "CREDIT" ? target.balance + amount : target.balance - amount;
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch<{ balanceAfter: number }>(`/admin/users/${userId}/wallet`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ type: direction, amount, reason }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+      if (res.ok && typeof res.data?.balanceAfter === "number") {
+        nextBalance = res.data.balanceAfter;
+      }
+    } else if (direction === "DEBIT" && target.balance < amount) {
       notify("Debit exceeds current user wallet balance.");
       return;
     }
-    const nextBalance = direction === "CREDIT" ? target.balance + amount : target.balance - amount;
     const next: ZayranStoreState = {
       ...store,
       users: store.users.map((u) => (u.id === userId ? { ...u, balance: nextBalance } : u)),
@@ -446,15 +543,22 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/users/${userId}/wallet`, {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify({ type: direction, amount, reason }),
-    });
     notify(`${direction} ₹${amount} applied to ${target.uid}`);
   };
 
-  const handleResetPassword = (userId: string, newPassword: string) => {
+  const handleResetPassword = async (userId: string, newPassword: string) => {
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/users/${userId}/reset-password`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ password: newPassword }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const target = store.users.find((u) => u.id === userId);
     const next: ZayranStoreState = {
       ...store,
@@ -469,19 +573,35 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/users/${userId}/reset-password`, {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify({ password: newPassword }),
-    });
     notify(`Password updated for ${target?.uid || userId}`);
   };
 
-  const handleApproveDeposit = (id: string, txHash = "", notes = "Approved by admin") => {
+  const handleApproveDeposit = async (id: string, txHash = "", notes = "Approved by admin") => {
     const dep = store.deposits.find((d) => d.id === id);
     if (!dep || dep.status !== "PENDING") return;
-    const finalHash =
+    let finalHash =
       txHash || `0xSANDBOX_DEP_${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
+    let apiNewBalance: number | null = null;
+
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch<{ txHash?: string; newBalance?: number }>(
+        `/admin/deposits/${id}/approve`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({ txHash: finalHash, adminNotes: notes }),
+        }
+      );
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+      if (res.ok) {
+        if (res.data?.txHash) finalHash = res.data.txHash;
+        if (typeof res.data?.newBalance === "number") apiNewBalance = res.data.newBalance;
+      }
+    }
 
     const next: ZayranStoreState = {
       ...store,
@@ -492,7 +612,7 @@ export default function AdminPage() {
         u.id === dep.userId
           ? {
               ...u,
-              balance: u.balance + dep.amount,
+              balance: apiNewBalance !== null ? apiNewBalance : u.balance + dep.amount,
               totalDeposits: u.totalDeposits + dep.amount,
             }
           : u
@@ -507,17 +627,24 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/deposits/${id}/approve`, {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify({ txHash: finalHash, adminNotes: notes }),
-    });
     notify(`Approved deposit ${dep.id} (+₹${dep.amount.toLocaleString("en-IN")})`);
   };
 
-  const handleRejectDeposit = (id: string, notes = "Rejected by admin") => {
+  const handleRejectDeposit = async (id: string, notes = "Rejected by admin") => {
     const dep = store.deposits.find((d) => d.id === id);
     if (!dep || dep.status !== "PENDING") return;
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/deposits/${id}/reject`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ adminNotes: notes }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const next: ZayranStoreState = {
       ...store,
       deposits: store.deposits.map((d) =>
@@ -533,24 +660,39 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/deposits/${id}/reject`, {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify({ adminNotes: notes }),
-    });
     notify(`Rejected deposit ${dep.id}`);
   };
 
-  const handleApproveWithdrawal = (id: string, txHash = "", notes = "Settled via sandbox") => {
+  const handleApproveWithdrawal = async (id: string, txHash = "", notes = "Settled via sandbox") => {
     const wdr = store.withdrawals.find((w) => w.id === id);
     if (!wdr || wdr.status !== "PENDING") return;
     const user = store.users.find((u) => u.id === wdr.userId);
-    if (user && user.balance < wdr.amount) {
+    let finalHash =
+      txHash || `0xSANDBOX_WDR_${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
+    let apiNewBalance: number | null = null;
+
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch<{ txHash?: string; newBalance?: number }>(
+        `/admin/withdrawals/${id}/approve`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({ txHash: finalHash, adminNotes: notes }),
+        }
+      );
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+      if (res.ok) {
+        if (res.data?.txHash) finalHash = res.data.txHash;
+        if (typeof res.data?.newBalance === "number") apiNewBalance = res.data.newBalance;
+      }
+    } else if (user && user.balance < wdr.amount) {
       notify(`Insufficient balance for ${wdr.uid} (has ₹${user.balance})`);
       return;
     }
-    const finalHash =
-      txHash || `0xSANDBOX_WDR_${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
 
     const next: ZayranStoreState = {
       ...store,
@@ -569,7 +711,7 @@ export default function AdminPage() {
         u.id === wdr.userId
           ? {
               ...u,
-              balance: Math.max(0, u.balance - wdr.amount),
+              balance: apiNewBalance !== null ? apiNewBalance : Math.max(0, u.balance - wdr.amount),
               locked: Math.max(0, u.locked - wdr.amount),
               totalWithdrawals: u.totalWithdrawals + wdr.amount,
             }
@@ -585,17 +727,24 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/withdrawals/${id}/approve`, {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify({ txHash: finalHash, adminNotes: notes }),
-    });
     notify(`Completed withdrawal ${wdr.id} (₹${wdr.amount.toLocaleString("en-IN")})`);
   };
 
-  const handleRejectWithdrawal = (id: string, notes = "Rejected by admin") => {
+  const handleRejectWithdrawal = async (id: string, notes = "Rejected by admin") => {
     const wdr = store.withdrawals.find((w) => w.id === id);
     if (!wdr || wdr.status !== "PENDING") return;
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/withdrawals/${id}/reject`, {
+        method: "POST",
+        token,
+        body: JSON.stringify({ adminNotes: notes }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const next: ZayranStoreState = {
       ...store,
       withdrawals: store.withdrawals.map((w) =>
@@ -616,20 +765,39 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/withdrawals/${id}/reject`, {
-      method: "POST",
-      token: getToken(),
-      body: JSON.stringify({ adminNotes: notes }),
-    });
     notify(`Rejected withdrawal ${wdr.id}`);
   };
 
-  const handleSimulateFinance = (
+  const handleSimulateFinance = async (
     kind: "deposits" | "withdrawals",
     payload: { userId: string; network: UsdtNetwork; amount: number; targetAddress?: string }
   ) => {
     const usr = store.users.find((u) => u.id === payload.userId);
     if (!usr) return;
+    const token = getToken();
+    if (token) {
+      const endpoint = kind === "deposits" ? "/wallet/deposit/sandbox" : "/wallet/withdraw/sandbox";
+      const body =
+        kind === "deposits"
+          ? { userId: usr.id, network: payload.network, amount: payload.amount }
+          : {
+              userId: usr.id,
+              network: payload.network,
+              targetAddress: payload.targetAddress || "TUserTestnet99402ABC123",
+              amount: payload.amount,
+            };
+      const res = await apiFetch(endpoint, { method: "POST", token, body: JSON.stringify(body) });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+      if (res.ok) {
+        const synced = await syncAdminStoreFromApi(token, isRoot);
+        if (synced) setStore(synced);
+        notify(`Simulated pending ${kind === "deposits" ? "deposit" : "withdrawal"} for ${usr.uid}`);
+        return;
+      }
+    }
     if (kind === "deposits") {
       const next: ZayranStoreState = {
         ...store,
@@ -677,6 +845,9 @@ export default function AdminPage() {
           },
           ...store.withdrawals,
         ],
+        users: store.users.map((u) =>
+          u.id === usr.id ? { ...u, locked: Number((u.locked + payload.amount).toFixed(2)) } : u
+        ),
       };
       saveZayranStore(next);
       setStore(next);
@@ -684,7 +855,19 @@ export default function AdminPage() {
     }
   };
 
-  const handleUpdateGame = (gameId: string, patch: Partial<ManagedGame>) => {
+  const handleUpdateGame = async (gameId: string, patch: Partial<ManagedGame>) => {
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/games/${gameId}`, {
+        method: "PATCH",
+        token,
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const target = store.games.find((g) => g.id === gameId);
     const next: ZayranStoreState = {
       ...store,
@@ -699,11 +882,6 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch(`/admin/games/${gameId}`, {
-      method: "PATCH",
-      token: getToken(),
-      body: JSON.stringify(patch),
-    });
     notify(`Updated ${target?.name || "game"} configuration`);
   };
 
@@ -724,7 +902,19 @@ export default function AdminPage() {
     notify(`Added ${game.name} to Games Management`);
   };
 
-  const handleSavePromotions = (promotions: PromotionsConfig) => {
+  const handleSavePromotions = async (promotions: PromotionsConfig) => {
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch("/admin/promotions", {
+        method: "PUT",
+        token,
+        body: JSON.stringify(promotions),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const next: ZayranStoreState = {
       ...store,
       promotions,
@@ -738,15 +928,23 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch("/admin/promotions", {
-      method: "PUT",
-      token: getToken(),
-      body: JSON.stringify(promotions),
-    });
     notify("Promotion settings saved & synced to Activity Center!");
   };
 
-  const handleSaveSettings = (platform: PlatformConfig, popup: PopupConfig) => {
+  const handleSaveSettings = async (platform: PlatformConfig, popup: PopupConfig) => {
+    const token = getToken();
+    if (token) {
+      const body = adminUser.role === "FINANCE_ADMIN" ? { platform } : { platform, popup };
+      const res = await apiFetch("/admin/settings", {
+        method: "PUT",
+        token,
+        body: JSON.stringify(body),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const next: ZayranStoreState = {
       ...store,
       platform,
@@ -761,11 +959,6 @@ export default function AdminPage() {
     };
     saveZayranStore(next);
     setStore(next);
-    tryApiFetch("/admin/settings", {
-      method: "PUT",
-      token: getToken(),
-      body: JSON.stringify({ platform, popup }),
-    });
     notify("Platform & Popup configuration saved!");
   };
 
@@ -775,7 +968,19 @@ export default function AdminPage() {
     notify("Demo workspace restored to clean default state.");
   };
 
-  const handleReplyTicket = (ticketId: string, reply: string) => {
+  const handleReplyTicket = async (ticketId: string, reply: string) => {
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch(`/admin/support/${ticketId}`, {
+        method: "PATCH",
+        token,
+        body: JSON.stringify({ reply, status: "RESOLVED" }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const next: ZayranStoreState = {
       ...store,
       tickets: store.tickets.map((t) =>
@@ -794,7 +999,19 @@ export default function AdminPage() {
     notify(`Resolved support ticket ${ticketId}`);
   };
 
-  const handleBroadcast = (title: string, message: string) => {
+  const handleBroadcast = async (title: string, message: string) => {
+    const token = getToken();
+    if (token) {
+      const res = await apiFetch("/admin/notifications/broadcast", {
+        method: "POST",
+        token,
+        body: JSON.stringify({ title, message }),
+      });
+      if (!res.ok && !res.offline) {
+        notify(`Error: ${res.error}`);
+        return;
+      }
+    }
     const next: ZayranStoreState = {
       ...store,
       platform: {
@@ -804,7 +1021,7 @@ export default function AdminPage() {
       auditLogs: appendAuditLog(
         store,
         "NOTIFICATION_BROADCAST",
-        "ALL_USERS",
+        isRoot ? "ALL_USERS" : adminUser.teamCode || "TEAM",
         `Broadcast sent: ${title}`,
         adminUser
       ),
@@ -922,10 +1139,7 @@ export default function AdminPage() {
               <span className={sidebarCompact ? "hidden" : "hidden lg:inline"}>Player App</span>
             </Link>
             <button
-              onClick={() => {
-                setSessionUser(null);
-                setAdminUser(null);
-              }}
+              onClick={handleSignOut}
               title="Sign out"
               className="py-2 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[11px] font-semibold flex items-center justify-center gap-1"
             >
@@ -1004,10 +1218,7 @@ export default function AdminPage() {
                   Player Site
                 </Link>
                 <button
-                  onClick={() => {
-                    setSessionUser(null);
-                    setAdminUser(null);
-                  }}
+                  onClick={handleSignOut}
                   className="py-2.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs font-bold"
                 >
                   Sign Out
@@ -1051,10 +1262,7 @@ export default function AdminPage() {
               Switch Account
             </Link>
             <button
-              onClick={() => {
-                setSessionUser(null);
-                setAdminUser(null);
-              }}
+              onClick={handleSignOut}
               className="md:hidden px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold"
             >
               Exit
@@ -1102,6 +1310,7 @@ export default function AdminPage() {
           {activeTab === "dashboard" && (
             <AdminDashboardSection
               store={viewStore}
+              canApproveFinance={canApproveFinance}
               onNavigate={(tab) => setActiveTab(tab as AdminTab)}
               onQuickApproveDeposit={(id) => handleApproveDeposit(id)}
               onQuickRejectDeposit={(id) => handleRejectDeposit(id)}
@@ -1110,7 +1319,7 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab === "teams" && isRoot && (
+          {activeTab === "teams" && canManageTeams && (
             <AdminTeamsSection
               store={viewStore}
               onCreateTeam={handleCreateTeam}
@@ -1121,6 +1330,9 @@ export default function AdminPage() {
           {activeTab === "users" && (
             <AdminUsersSection
               store={viewStore}
+              isRoot={isRoot}
+              currentRole={adminUser.role}
+              teams={viewStore.teams || []}
               onCreateUser={handleCreateUser}
               onUpdateUser={handleUpdateUser}
               onAdjustWallet={handleAdjustWallet}
@@ -1132,6 +1344,7 @@ export default function AdminPage() {
             <AdminFinanceSection
               mode="deposits"
               store={viewStore}
+              canAct={canApproveFinance}
               onApprove={handleApproveDeposit}
               onReject={handleRejectDeposit}
               onCreateSimulated={(p) => handleSimulateFinance("deposits", p)}
@@ -1142,13 +1355,14 @@ export default function AdminPage() {
             <AdminFinanceSection
               mode="withdrawals"
               store={viewStore}
+              canAct={canApproveFinance}
               onApprove={handleApproveWithdrawal}
               onReject={handleRejectWithdrawal}
               onCreateSimulated={(p) => handleSimulateFinance("withdrawals", p)}
             />
           )}
 
-          {activeTab === "games" && (
+          {activeTab === "games" && canManageGames && (
             <AdminGamesSection
               store={viewStore}
               onUpdateGame={handleUpdateGame}
@@ -1156,14 +1370,14 @@ export default function AdminPage() {
             />
           )}
 
-          {activeTab === "promotions" && (
+          {activeTab === "promotions" && canManagePromos && (
             <AdminPromotionsSection
               promotions={viewStore.promotions}
               onSavePromotions={handleSavePromotions}
             />
           )}
 
-          {activeTab === "settings" && (
+          {activeTab === "settings" && canManageSettings && (
             <AdminSettingsSection
               platform={viewStore.platform}
               popup={viewStore.popup}

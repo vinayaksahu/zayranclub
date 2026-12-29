@@ -8,6 +8,7 @@ import {
   DepositRequestItem,
   WithdrawalRequestItem,
   ZayranUser,
+  apiFetch,
   getSessionUser,
   loadZayranStore,
   saveZayranStore,
@@ -54,6 +55,8 @@ function WalletInner() {
   const [targetAddress, setTargetAddress] = useState("TUserTestnet99402ABC123");
   const [p2pUid, setP2pUid] = useState("ZC1002");
   const [notice, setNotice] = useState("");
+  const [noticeError, setNoticeError] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [showFormModal, setShowFormModal] = useState(
     initialTabParam === "deposit" || initialTabParam === "withdraw" || initialTabParam === "p2p"
   );
@@ -96,74 +99,212 @@ function WalletInner() {
     };
   }, []);
 
-  const handleSubmit = () => {
+  const getToken = () => {
+    try {
+      const raw = localStorage.getItem("zayran_user");
+      return raw ? (JSON.parse(raw).accessToken as string | undefined) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const handleSubmit = async () => {
+    setNotice("");
+    setNoticeError(false);
     const store = loadZayranStore();
     const amt = Number(amount);
-    const activeUser = user || store.users.find((u) => u.role === "PLAYER")!;
+    if (!user) {
+      setNoticeError(true);
+      setNotice("Please log in first to submit deposit, withdrawal, or P2P requests.");
+      return;
+    }
+    if (user.status !== "ACTIVE") {
+      setNoticeError(true);
+      setNotice(`Account is ${user.status.toLowerCase()}. Contact support.`);
+      return;
+    }
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setNoticeError(true);
+      setNotice("Please enter a valid positive amount.");
+      return;
+    }
+    const activeUser = user;
+    const token = getToken();
 
     if (tab === "deposit") {
       if (amt < store.platform.minDeposit || amt > store.platform.maxDeposit) {
+        setNoticeError(true);
         setNotice(
           `Deposit must be between ₹${store.platform.minDeposit} and ₹${store.platform.maxDeposit}.`
         );
         return;
       }
-      const nextDep: DepositRequestItem = {
-        id: `dep-${Date.now().toString().slice(-5)}`,
-        userId: activeUser.id,
-        uid: activeUser.uid,
-        displayName: activeUser.displayName,
-        phone: activeUser.phone,
-        vipTier: activeUser.vipTier,
-        network,
-        depositAddress:
-          network === "TRC20"
-            ? store.platform.trc20TreasuryAddress
-            : store.platform.bep20TreasuryAddress,
-        amount: amt,
-        status: "PENDING",
-        isSandbox: true,
-        adminNotes: "Submitted via Player Wallet",
-        createdAt: new Date().toISOString(),
-      };
+      setSubmitting(true);
+      let apiDep: DepositRequestItem | null = null;
+      if (token) {
+        const res = await apiFetch<{
+          id: string;
+          depositAddress: string;
+          createdAt: string;
+          status: DepositRequestItem["status"];
+        }>("/wallet/deposit/sandbox", {
+          method: "POST",
+          token,
+          body: JSON.stringify({ userId: activeUser.id, network, amount: amt }),
+        });
+        if (!res.ok && !res.offline) {
+          setSubmitting(false);
+          setNoticeError(true);
+          setNotice(res.error);
+          return;
+        }
+        if (res.ok) {
+          apiDep = {
+            id: res.data.id,
+            userId: activeUser.id,
+            uid: activeUser.uid,
+            displayName: activeUser.displayName,
+            phone: activeUser.phone,
+            vipTier: activeUser.vipTier,
+            network,
+            depositAddress: res.data.depositAddress,
+            amount: amt,
+            status: res.data.status || "PENDING",
+            isSandbox: true,
+            adminNotes: "Submitted via Player Wallet",
+            createdAt: res.data.createdAt || new Date().toISOString(),
+          };
+        }
+      }
+      const nextDep: DepositRequestItem =
+        apiDep || {
+          id: `dep-${Date.now().toString().slice(-5)}`,
+          userId: activeUser.id,
+          uid: activeUser.uid,
+          displayName: activeUser.displayName,
+          phone: activeUser.phone,
+          vipTier: activeUser.vipTier,
+          network,
+          depositAddress:
+            network === "TRC20"
+              ? store.platform.trc20TreasuryAddress
+              : store.platform.bep20TreasuryAddress,
+          amount: amt,
+          status: "PENDING",
+          isSandbox: true,
+          adminNotes: "Submitted via Player Wallet",
+          createdAt: new Date().toISOString(),
+        };
       saveZayranStore({ ...store, deposits: [nextDep, ...store.deposits] });
+      setSubmitting(false);
       setNotice(`Sandbox ${network} deposit ₹${amt} queued! Approve it in Admin Console.`);
     } else if (tab === "withdraw") {
       if (amt < store.platform.minWithdrawal || amt > store.platform.maxWithdrawal) {
+        setNoticeError(true);
         setNotice(
           `Withdrawal must be between ₹${store.platform.minWithdrawal} and ₹${store.platform.maxWithdrawal}.`
         );
         return;
       }
-      if (amt > activeUser.balance) {
-        setNotice("Insufficient wallet balance.");
+      const cleanAddr = targetAddress.trim();
+      if (cleanAddr.length < 6) {
+        setNoticeError(true);
+        setNotice("Please enter a valid target wallet address.");
         return;
       }
-      const nextWdr: WithdrawalRequestItem = {
-        id: `wdr-${Date.now().toString().slice(-5)}`,
-        userId: activeUser.id,
-        uid: activeUser.uid,
-        displayName: activeUser.displayName,
-        phone: activeUser.phone,
-        vipTier: activeUser.vipTier,
-        network,
-        targetAddress: targetAddress.trim() || "TUserTestnet99402ABC123",
-        amount: amt,
-        status: "PENDING",
-        isSandbox: true,
-        adminNotes: "Submitted via Player Wallet",
-        createdAt: new Date().toISOString(),
-      };
-      saveZayranStore({ ...store, withdrawals: [nextWdr, ...store.withdrawals] });
+      const available = Number((activeUser.balance - (activeUser.locked || 0)).toFixed(2));
+      if (amt > available) {
+        setNoticeError(true);
+        setNotice(`Insufficient available balance (₹${available.toLocaleString("en-IN")}).`);
+        return;
+      }
+      setSubmitting(true);
+      let apiWdr: WithdrawalRequestItem | null = null;
+      if (token) {
+        const res = await apiFetch<{
+          id: string;
+          createdAt: string;
+          status: WithdrawalRequestItem["status"];
+        }>("/wallet/withdraw/sandbox", {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            userId: activeUser.id,
+            network,
+            targetAddress: cleanAddr,
+            amount: amt,
+          }),
+        });
+        if (!res.ok && !res.offline) {
+          setSubmitting(false);
+          setNoticeError(true);
+          setNotice(res.error);
+          return;
+        }
+        if (res.ok) {
+          apiWdr = {
+            id: res.data.id,
+            userId: activeUser.id,
+            uid: activeUser.uid,
+            displayName: activeUser.displayName,
+            phone: activeUser.phone,
+            vipTier: activeUser.vipTier,
+            network,
+            targetAddress: cleanAddr,
+            amount: amt,
+            status: res.data.status || "PENDING",
+            isSandbox: true,
+            adminNotes: "Submitted via Player Wallet",
+            createdAt: res.data.createdAt || new Date().toISOString(),
+          };
+        }
+      }
+      const nextWdr: WithdrawalRequestItem =
+        apiWdr || {
+          id: `wdr-${Date.now().toString().slice(-5)}`,
+          userId: activeUser.id,
+          uid: activeUser.uid,
+          displayName: activeUser.displayName,
+          phone: activeUser.phone,
+          vipTier: activeUser.vipTier,
+          network,
+          targetAddress: cleanAddr,
+          amount: amt,
+          status: "PENDING",
+          isSandbox: true,
+          adminNotes: "Submitted via Player Wallet",
+          createdAt: new Date().toISOString(),
+        };
+      saveZayranStore({
+        ...store,
+        withdrawals: [nextWdr, ...store.withdrawals],
+        users: store.users.map((u) =>
+          u.id === activeUser.id ? { ...u, locked: Number(((u.locked || 0) + amt).toFixed(2)) } : u
+        ),
+      });
+      setSubmitting(false);
       setNotice(`Sandbox ${network} withdrawal ₹${amt} queued for Admin approval!`);
     } else {
-      if (amt < 10 || amt > activeUser.balance) {
-        setNotice("Enter valid P2P amount within your balance.");
+      const available = Number((activeUser.balance - (activeUser.locked || 0)).toFixed(2));
+      if (amt < 10 || amt > available) {
+        setNoticeError(true);
+        setNotice(`Enter valid P2P amount (min ₹10, max ₹${available.toLocaleString("en-IN")}).`);
         return;
       }
       const recipient = store.users.find((u) => u.uid.toUpperCase() === p2pUid.trim().toUpperCase());
       if (!recipient) {
+        setNoticeError(true);
         setNotice(`Recipient UID ${p2pUid} not found.`);
+        return;
+      }
+      if (recipient.id === activeUser.id) {
+        setNoticeError(true);
+        setNotice("Cannot transfer to your own account.");
+        return;
+      }
+      if (recipient.status !== "ACTIVE") {
+        setNoticeError(true);
+        setNotice("Recipient account is not active.");
         return;
       }
       saveZayranStore({
@@ -230,14 +371,28 @@ function WalletInner() {
           {/* Recent Requests */}
           <div className="pt-1 space-y-2 text-[#1e2637]">
             <div className="text-xs font-bold">Recent Deposit &amp; Withdraw Requests</div>
-            {[...deposits.slice(0, 2), ...withdrawals.slice(0, 2)].map((item) => (
+            {[
+              ...deposits.slice(0, 2).map((d) => ({ ...d, kind: "DEPOSIT" as const })),
+              ...withdrawals.slice(0, 2).map((w) => ({ ...w, kind: "WITHDRAW" as const })),
+            ].map((item) => (
               <div
                 key={item.id}
                 className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs"
               >
                 <div>
-                  <div className="font-bold">
-                    ₹{item.amount.toLocaleString("en-IN")} ({item.network})
+                  <div className="font-bold flex items-center gap-1.5">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                        item.kind === "DEPOSIT"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-rose-100 text-rose-700"
+                      }`}
+                    >
+                      {item.kind}
+                    </span>
+                    <span>
+                      ₹{item.amount.toLocaleString("en-IN")} ({item.network})
+                    </span>
                   </div>
                   <div className="text-[10px] text-slate-400">{item.id}</div>
                 </div>
@@ -355,17 +510,28 @@ function WalletInner() {
 
               <button
                 type="button"
+                disabled={submitting}
                 onClick={handleSubmit}
-                className="w-full py-2.5 rounded-full zanthium-orange-gradient text-white font-bold text-xs shadow"
+                className="w-full py-2.5 rounded-full zanthium-orange-gradient text-white font-bold text-xs shadow disabled:opacity-60"
               >
-                {tab === "deposit"
+                {submitting
+                  ? "Submitting..."
+                  : tab === "deposit"
                   ? "Submit Sandbox Deposit Request"
                   : tab === "withdraw"
                   ? "Submit Sandbox Withdrawal Request"
                   : "Send P2P Credits"}
               </button>
 
-              {notice && <div className="text-xs text-[#40ad72] font-semibold">{notice}</div>}
+              {notice && (
+                <div
+                  className={`text-xs font-semibold ${
+                    noticeError ? "text-[#fd565c]" : "text-[#40ad72]"
+                  }`}
+                >
+                  {notice}
+                </div>
+              )}
             </div>
           </div>
         </div>

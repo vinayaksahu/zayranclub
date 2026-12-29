@@ -595,6 +595,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@101",
     displayName: "Aarav Sharma",
     role: "PLAYER",
+    teamId: "team-arjun",
+    teamCode: "ARJUN",
+    teamName: "Arjun",
+    parentAdminId: "adm-arjun-01",
     vipTier: "VIP3",
     country: "IN",
     status: "ACTIVE",
@@ -617,6 +621,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@102",
     displayName: "Zoya Khan",
     role: "PLAYER",
+    teamId: "team-arjun",
+    teamCode: "ARJUN",
+    teamName: "Arjun",
+    parentAdminId: "adm-arjun-01",
     vipTier: "VIP4",
     country: "AE",
     status: "ACTIVE",
@@ -639,6 +647,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@103",
     displayName: "Rohan Verma",
     role: "PLAYER",
+    teamId: "team-arjun",
+    teamCode: "ARJUN",
+    teamName: "Arjun",
+    parentAdminId: "adm-arjun-01",
     vipTier: "VIP1",
     country: "IN",
     status: "ACTIVE",
@@ -661,6 +673,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@104",
     displayName: "Meera Nair",
     role: "PLAYER",
+    teamId: "team-arjun",
+    teamCode: "ARJUN",
+    teamName: "Arjun",
+    parentAdminId: "adm-arjun-01",
     vipTier: "VIP2",
     country: "IN",
     status: "ACTIVE",
@@ -683,6 +699,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@105",
     displayName: "Kabir Patel",
     role: "PLAYER",
+    teamId: "team-nilu",
+    teamCode: "NILU",
+    teamName: "Nilu",
+    parentAdminId: "adm-nilu-01",
     vipTier: "VIP5",
     country: "AE",
     status: "ACTIVE",
@@ -705,6 +725,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@106",
     displayName: "Ananya Roy",
     role: "PLAYER",
+    teamId: "team-nilu",
+    teamCode: "NILU",
+    teamName: "Nilu",
+    parentAdminId: "adm-nilu-01",
     vipTier: "VIP2",
     country: "IN",
     status: "ACTIVE",
@@ -727,6 +751,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@107",
     displayName: "Vikram Singh",
     role: "PLAYER",
+    teamId: "team-nilu",
+    teamCode: "NILU",
+    teamName: "Nilu",
+    parentAdminId: "adm-nilu-01",
     vipTier: "VIP1",
     country: "IN",
     status: "SUSPENDED",
@@ -749,6 +777,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@108",
     displayName: "Fatima Al-Mansoor",
     role: "PLAYER",
+    teamId: "team-akash",
+    teamCode: "AKASH",
+    teamName: "Akash",
+    parentAdminId: "adm-akash-01",
     vipTier: "VIP4",
     country: "AE",
     status: "ACTIVE",
@@ -771,6 +803,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@109",
     displayName: "Dev Malhotra",
     role: "PLAYER",
+    teamId: "team-akash",
+    teamCode: "AKASH",
+    teamName: "Akash",
+    parentAdminId: "adm-akash-01",
     vipTier: "VIP0",
     country: "IN",
     status: "ACTIVE",
@@ -793,6 +829,10 @@ export const DUMMY_USERS: ZayranUser[] = [
     password: "Zayran@110",
     displayName: "Sana Sheikh",
     role: "PLAYER",
+    teamId: "team-akash",
+    teamCode: "AKASH",
+    teamName: "Akash",
+    parentAdminId: "adm-akash-01",
     vipTier: "VIP1",
     country: "IN",
     status: "BANNED",
@@ -817,6 +857,10 @@ export const LEGACY_PRIMARY_USER: ZayranUser = {
   password: "lundpudi5400",
   displayName: "MEMBER939915",
   role: "PLAYER",
+  teamId: "team-arjun",
+  teamCode: "ARJUN",
+  teamName: "Arjun",
+  parentAdminId: "adm-arjun-01",
   vipTier: "VIP2",
   country: "IN",
   status: "ACTIVE",
@@ -1515,6 +1559,7 @@ export const INITIAL_TICKETS: SupportTicketItem[] = [
 
 export function createInitialStore(): ZayranStoreState {
   return {
+    teams: INITIAL_TEAMS,
     users: [LEGACY_PRIMARY_USER, ...DUMMY_USERS, ...ADMIN_CREDENTIALS],
     deposits: INITIAL_DEPOSITS,
     withdrawals: INITIAL_WITHDRAWALS,
@@ -1526,6 +1571,18 @@ export function createInitialStore(): ZayranStoreState {
     auditLogs: INITIAL_AUDIT_LOGS,
     tickets: INITIAL_TICKETS,
   };
+}
+
+export function getNextUid(users: Pick<ZayranUser, "uid">[]): string {
+  let maxNum = 1010;
+  for (const u of users) {
+    const m = u.uid?.match(/^ZC(\d+)$/i);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `ZC${maxNum + 1}`;
 }
 
 export function loadZayranStore(): ZayranStoreState {
@@ -1551,8 +1608,17 @@ export function loadZayranStore(): ZayranStoreState {
       );
       return additions.length > 0 ? [...additions, ...parsed.games] : parsed.games;
     })();
+    const mergedUsers = (
+      parsed.users && parsed.users.length > 0 ? parsed.users : defaults.users
+    ).map((u) => {
+      if (u.teamId || u.role === "SUPER_ROOT_ADMIN") return u;
+      const mapped = DEFAULT_TEAM_BY_UID[u.uid];
+      if (!mapped) return u;
+      return { ...u, teamId: mapped.id, teamCode: mapped.code, teamName: mapped.name };
+    });
     return {
-      users: parsed.users && parsed.users.length > 0 ? parsed.users : defaults.users,
+      teams: parsed.teams && parsed.teams.length > 0 ? parsed.teams : defaults.teams,
+      users: mergedUsers,
       deposits: parsed.deposits ?? defaults.deposits,
       withdrawals: parsed.withdrawals ?? defaults.withdrawals,
       games: mergedGames,
@@ -1591,9 +1657,14 @@ export function saveZayranStore(next: ZayranStoreState): void {
             email: matched.email,
             displayName: matched.displayName,
             role: matched.role,
+            teamId: matched.teamId ?? session.teamId ?? null,
+            teamCode: matched.teamCode ?? session.teamCode ?? null,
+            teamName: matched.teamName ?? session.teamName ?? null,
+            parentAdminId: matched.parentAdminId ?? session.parentAdminId ?? null,
             vipTier: matched.vipTier,
             status: matched.status,
             balance: matched.balance,
+            locked: matched.locked,
             referralCode: matched.referralCode,
           })
         );
@@ -1850,21 +1921,28 @@ export function getScopedStoreForUser(
 
 function getApiBaseUrl(): string {
   if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
-  if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
     return "http://localhost:4000/api";
   }
   return "";
 }
 
-export async function tryApiFetch<T>(
+export type ApiFetchResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; offline: boolean; status?: number; error: string };
+
+export async function apiFetch<T>(
   path: string,
   options?: RequestInit & { token?: string }
-): Promise<T | null> {
+): Promise<ApiFetchResult<T>> {
   const base = getApiBaseUrl();
-  if (!base) return null;
+  if (!base) return { ok: false, offline: true, error: "API not configured" };
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(`${base}${path}`, {
       ...options,
       signal: controller.signal,
@@ -1875,11 +1953,30 @@ export async function tryApiFetch<T>(
       },
     });
     clearTimeout(timer);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try {
+        const errBody = await res.json();
+        if (Array.isArray(errBody?.message)) msg = errBody.message.join(", ");
+        else if (typeof errBody?.message === "string") msg = errBody.message;
+        else if (typeof errBody?.error === "string") msg = errBody.error;
+      } catch {
+        // ignore parse failure
+      }
+      return { ok: false, offline: false, status: res.status, error: msg };
+    }
+    return { ok: true, data: (await res.json()) as T };
   } catch {
-    return null;
+    return { ok: false, offline: true, error: "Backend server unreachable" };
   }
+}
+
+export async function tryApiFetch<T>(
+  path: string,
+  options?: RequestInit & { token?: string }
+): Promise<T | null> {
+  const res = await apiFetch<T>(path, options);
+  return res.ok ? res.data : null;
 }
 
 export async function authenticateCredentials(
@@ -1907,13 +2004,14 @@ export async function authenticateCredentials(
   });
 
   // Attempt live backend login first when API is available
-  const apiRes = await tryApiFetch<{ accessToken?: string; user?: Partial<ZayranUser> }>("/auth/login", {
+  const apiResult = await apiFetch<{ accessToken?: string; user?: Partial<ZayranUser> }>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ identifier: clean, password, ...(portal ? { portal } : {}) }),
   });
 
-  if (apiRes?.accessToken && apiRes.user) {
-    const role = (apiRes.user.role as UserRole) || localUser?.role || "PLAYER";
+  if (apiResult.ok && apiResult.data?.accessToken && apiResult.data.user) {
+    const apiRes = apiResult.data;
+    const role = (apiRes.user!.role as UserRole) || localUser?.role || "PLAYER";
     if (portal === "SUPER_ROOT" && role !== "SUPER_ROOT_ADMIN") {
       return { ok: false, error: "Invalid credentials." };
     }
@@ -1925,23 +2023,28 @@ export async function authenticateCredentials(
     }
     const merged: ZayranUser = {
       ...(localUser || DUMMY_USERS[0]),
-      id: apiRes.user.id || localUser?.id || "api-user",
-      uid: (apiRes.user.uid as string) || localUser?.uid || "ZC_API",
-      email: apiRes.user.email ?? localUser?.email ?? null,
-      phone: apiRes.user.phone ?? localUser?.phone ?? null,
-      displayName: (apiRes.user.displayName as string) || localUser?.displayName || "Member",
+      id: apiRes.user!.id || localUser?.id || "api-user",
+      uid: (apiRes.user!.uid as string) || localUser?.uid || "ZC_API",
+      email: apiRes.user!.email ?? localUser?.email ?? null,
+      phone: apiRes.user!.phone ?? localUser?.phone ?? null,
+      displayName: (apiRes.user!.displayName as string) || localUser?.displayName || "Member",
       role,
-      teamId: (apiRes.user.teamId as string | null) ?? localUser?.teamId ?? null,
-      teamCode: (apiRes.user.teamCode as string | null) ?? localUser?.teamCode ?? null,
-      teamName: (apiRes.user.teamName as string | null) ?? localUser?.teamName ?? null,
-      parentAdminId: (apiRes.user.parentAdminId as string | null) ?? localUser?.parentAdminId ?? null,
-      vipTier: (apiRes.user.vipTier as string) || localUser?.vipTier || "VIP0",
-      status: (apiRes.user.status as UserStatus) || localUser?.status || "ACTIVE",
-      balance: typeof apiRes.user.balance === "number" ? apiRes.user.balance : localUser?.balance ?? 10000,
+      teamId: (apiRes.user!.teamId as string | null) ?? localUser?.teamId ?? null,
+      teamCode: (apiRes.user!.teamCode as string | null) ?? localUser?.teamCode ?? null,
+      teamName: (apiRes.user!.teamName as string | null) ?? localUser?.teamName ?? null,
+      parentAdminId: (apiRes.user!.parentAdminId as string | null) ?? localUser?.parentAdminId ?? null,
+      vipTier: (apiRes.user!.vipTier as string) || localUser?.vipTier || "VIP0",
+      status: (apiRes.user!.status as UserStatus) || localUser?.status || "ACTIVE",
+      balance: typeof apiRes.user!.balance === "number" ? apiRes.user!.balance : localUser?.balance ?? 10000,
       password,
     };
     setSessionUser(merged, apiRes.accessToken);
     return { ok: true, user: merged, accessToken: apiRes.accessToken };
+  }
+
+  // If the backend IS reachable and explicitly rejected the login, do NOT fall back to stale local credentials.
+  if (!apiResult.ok && !apiResult.offline) {
+    return { ok: false, error: apiResult.error || "Invalid credentials." };
   }
 
   if (!localUser || localUser.password !== password) {
@@ -1993,9 +2096,9 @@ export function appendAuditLog(
   return [entry, ...store.auditLogs].slice(0, 100);
 }
 
-export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreState | null> {
+export async function syncAdminStoreFromApi(token: string, isRoot = false): Promise<ZayranStoreState | null> {
   if (!token) return null;
-  const [users, deposits, withdrawals, games, gameHistory, promotions, settings, logs, tickets] =
+  const [users, deposits, withdrawals, games, gameHistory, promotions, settings, logs, tickets, teams] =
     await Promise.all([
       tryApiFetch<
         Array<{
@@ -2005,6 +2108,10 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
           phone: string | null;
           status: UserStatus;
           role: UserRole;
+          teamId?: string | null;
+          teamCode?: string | null;
+          teamName?: string | null;
+          parentAdminId?: string | null;
           twoFactorEnabled: boolean;
           displayName: string;
           vipTier: string;
@@ -2061,6 +2168,9 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
         }>
       >("/admin/logs", { token }),
       tryApiFetch<SupportTicketItem[]>("/admin/support", { token }),
+      isRoot
+        ? tryApiFetch<Array<AdminTeam & { isActive: boolean }>>("/admin/teams", { token })
+        : Promise.resolve(null),
     ]);
 
   if (!users && !deposits && !games) return null;
@@ -2070,12 +2180,12 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
 
   const next: ZayranStoreState = {
     ...current,
-    ...(users && users.length > 0
+    ...(teams ? { teams } : {}),
+    ...(users
       ? {
           users: users.map((u) => {
             const uid = u.uid || u.id.slice(0, 8).toUpperCase();
             const localMatch = pwByUid.get(uid);
-            const raw = u as Record<string, unknown>;
             return {
               id: u.id,
               uid,
@@ -2084,10 +2194,10 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
               password: localMatch?.password || "********",
               displayName: u.displayName || uid,
               role: u.role,
-              teamId: (raw.teamId as string | null) ?? localMatch?.teamId ?? null,
-              teamCode: (raw.teamCode as string | null) ?? localMatch?.teamCode ?? null,
-              teamName: (raw.teamName as string | null) ?? localMatch?.teamName ?? null,
-              parentAdminId: (raw.parentAdminId as string | null) ?? localMatch?.parentAdminId ?? null,
+              teamId: u.teamId ?? localMatch?.teamId ?? null,
+              teamCode: u.teamCode ?? localMatch?.teamCode ?? null,
+              teamName: u.teamName ?? localMatch?.teamName ?? null,
+              parentAdminId: u.parentAdminId ?? localMatch?.parentAdminId ?? null,
               vipTier: u.vipTier || "VIP0",
               country: u.country || "IN",
               status: u.status,
@@ -2158,7 +2268,7 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
           popup: { ...current.popup, ...(settings.popup || {}) },
         }
       : {}),
-    ...(logs && logs.length > 0
+    ...(logs
       ? {
           auditLogs: logs.map((l) => ({
             id: l.id,
@@ -2171,7 +2281,7 @@ export async function syncAdminStoreFromApi(token: string): Promise<ZayranStoreS
           })),
         }
       : {}),
-    ...(tickets && tickets.length > 0 ? { tickets } : {}),
+    ...(tickets ? { tickets } : {}),
   };
 
   saveZayranStore(next);

@@ -498,7 +498,15 @@ export function AccountView() {
                         </div>
                         <div className="text-[11px] text-[#768096]">{d.id}</div>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#ecfdf3] text-[#18b660] text-[10.5px] font-bold">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                          d.status === "PENDING"
+                            ? "bg-[#fff7ea] text-[#feaa57]"
+                            : d.status === "REJECTED"
+                            ? "bg-[#fff1f1] text-[#fb5b5b]"
+                            : "bg-[#ecfdf3] text-[#18b660]"
+                        }`}
+                      >
                         {d.status}
                       </span>
                     </div>
@@ -522,7 +530,15 @@ export function AccountView() {
                           {w.targetAddress}
                         </div>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#fff7ea] text-[#feaa57] text-[10.5px] font-bold">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                          w.status === "PENDING"
+                            ? "bg-[#fff7ea] text-[#feaa57]"
+                            : w.status === "REJECTED"
+                            ? "bg-[#fff1f1] text-[#fb5b5b]"
+                            : "bg-[#ecfdf3] text-[#18b660]"
+                        }`}
+                      >
                         {w.status}
                       </span>
                     </div>

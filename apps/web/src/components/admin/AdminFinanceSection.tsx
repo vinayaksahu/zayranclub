@@ -23,6 +23,7 @@ import {
 interface AdminFinanceSectionProps {
   mode: "deposits" | "withdrawals";
   store: ZayranStoreState;
+  canAct?: boolean;
   onApprove: (id: string, txHash: string, notes: string) => void;
   onReject: (id: string, notes: string) => void;
   onCreateSimulated: (payload: {
@@ -42,6 +43,7 @@ function reqStatusBadge(status: RequestStatus) {
 export function AdminFinanceSection({
   mode,
   store,
+  canAct = true,
   onApprove,
   onReject,
   onCreateSimulated,
@@ -64,6 +66,10 @@ export function AdminFinanceSection({
   const [simNetwork, setSimNetwork] = useState<UsdtNetwork>("TRC20");
   const [simAmount, setSimAmount] = useState("2500");
   const [simAddress, setSimAddress] = useState("TUserTestnet99402ABC123");
+  const [simError, setSimError] = useState("");
+
+  const effectiveSimUserId =
+    players.find((p) => p.id === simUserId)?.id || players[0]?.id || "";
 
   const items = isDeposit ? store.deposits : store.withdrawals;
 
@@ -142,12 +148,21 @@ export function AdminFinanceSection({
           <div className="text-[11px] font-semibold text-slate-500">
             Mode: {store.platform.usdtNetworkMode}
           </div>
-          <button
-            onClick={() => setShowSimModal(true)}
-            className="mt-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" /> Simulate {isDeposit ? "Deposit" : "Withdrawal"}
-          </button>
+          {canAct ? (
+            <button
+              onClick={() => {
+                setSimError("");
+                setShowSimModal(true);
+              }}
+              className="mt-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" /> Simulate {isDeposit ? "Deposit" : "Withdrawal"}
+            </button>
+          ) : (
+            <div className="mt-1.5 py-2 px-3 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold text-center">
+              View Only
+            </div>
+          )}
         </div>
       </div>
 
@@ -250,7 +265,7 @@ export function AdminFinanceSection({
                 <div className="text-[11px] text-slate-600">Note: {item.adminNotes}</div>
               )}
 
-              {item.status === "PENDING" && (
+              {item.status === "PENDING" && canAct && (
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     onClick={() => openActionModal(item, "APPROVE")}
@@ -352,20 +367,24 @@ export function AdminFinanceSection({
                     </td>
                     <td className="py-3 px-4 text-right">
                       {item.status === "PENDING" ? (
-                        <div className="inline-flex gap-1.5">
-                          <button
-                            onClick={() => openActionModal(item, "APPROVE")}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
-                          >
-                            {isDeposit ? "Approve & Credit" : "Approve Payout"}
-                          </button>
-                          <button
-                            onClick={() => openActionModal(item, "REJECT")}
-                            className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-bold"
-                          >
-                            Reject
-                          </button>
-                        </div>
+                        canAct ? (
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              onClick={() => openActionModal(item, "APPROVE")}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                            >
+                              {isDeposit ? "Approve & Credit" : "Approve Payout"}
+                            </button>
+                            <button
+                              onClick={() => openActionModal(item, "REJECT")}
+                              className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-bold"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Read-only</span>
+                        )
                       ) : (
                         <span className="text-[11px] text-slate-400">Processed</span>
                       )}
@@ -413,6 +432,22 @@ export function AdminFinanceSection({
                   ₹{actionModal.item.amount.toLocaleString("en-IN")}
                 </span>
               </div>
+              {(() => {
+                const usr = store.users.find(
+                  (u) => u.id === actionModal.item.userId || u.uid === actionModal.item.uid
+                );
+                if (!usr) return null;
+                const insufficient =
+                  !isDeposit &&
+                  actionModal.action === "APPROVE" &&
+                  usr.balance < actionModal.item.amount;
+                return (
+                  <div className={insufficient ? "text-rose-600 font-bold" : "text-slate-500"}>
+                    Current Wallet Balance: ₹{usr.balance.toLocaleString("en-IN")}
+                    {insufficient ? " (Insufficient for payout!)" : ""}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="space-y-3 text-xs">
@@ -487,7 +522,7 @@ export function AdminFinanceSection({
               <div>
                 <label className="block font-semibold text-slate-600 mb-1">Select Player</label>
                 <select
-                  value={simUserId}
+                  value={effectiveSimUserId}
                   onChange={(e) => setSimUserId(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
                 >
@@ -534,14 +569,39 @@ export function AdminFinanceSection({
                   />
                 </div>
               )}
+              {simError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                  {simError}
+                </div>
+              )}
               <button
                 onClick={() => {
-                  if (!simUserId) return;
+                  setSimError("");
+                  if (!effectiveSimUserId) {
+                    setSimError("No player available in scope.");
+                    return;
+                  }
+                  const amt = Number(simAmount);
+                  if (!Number.isFinite(amt) || amt <= 0) {
+                    setSimError("Enter a valid positive amount.");
+                    return;
+                  }
+                  if (!isDeposit) {
+                    const p = players.find((u) => u.id === effectiveSimUserId);
+                    if (p && p.balance - p.locked < amt) {
+                      setSimError(`Player only has ₹${(p.balance - p.locked).toLocaleString("en-IN")} available.`);
+                      return;
+                    }
+                    if (!simAddress.trim() || simAddress.trim().length < 6) {
+                      setSimError("Enter a valid target wallet address.");
+                      return;
+                    }
+                  }
                   onCreateSimulated({
-                    userId: simUserId,
+                    userId: effectiveSimUserId,
                     network: simNetwork,
-                    amount: Number(simAmount) || 1000,
-                    targetAddress: simAddress,
+                    amount: amt,
+                    targetAddress: simAddress.trim(),
                   });
                   setShowSimModal(false);
                 }}

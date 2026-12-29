@@ -46,8 +46,11 @@ export class AuthController {
       where: { id: claims.sub },
       include: { role: true, profile: true, wallet: true, referralCode: true, team: true },
     });
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new UnauthorizedException('User not found');
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new UnauthorizedException(`Account is ${user.status.toLowerCase()}`);
     }
     return {
       id: user.id,

@@ -515,8 +515,8 @@ export function AdminSettingsSection({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {[
-                      { role: "ADMIN", u: "Full", f: "Full", g: "Full", s: "Full" },
-                      { role: "ADMIN", u: "Full", f: "View + Approve", g: "Full", s: "Full" },
+                      { role: "SUPER_ROOT_ADMIN", u: "Full (All Teams)", f: "Full", g: "Full", s: "Full + Teams" },
+                      { role: "ADMIN", u: "Full (Team)", f: "View + Approve", g: "Full", s: "Full" },
                       { role: "FINANCE_ADMIN", u: "Wallet Adjust", f: "Full", g: "View", s: "Limits" },
                       { role: "SUPPORT_ADMIN", u: "Status & Tickets", f: "View", g: "View", s: "None" },
                     ].map((r) => (

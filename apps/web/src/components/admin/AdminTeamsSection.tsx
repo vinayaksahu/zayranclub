@@ -27,6 +27,7 @@ export function AdminTeamsSection({
   const [financePassword, setFinancePassword] = useState("Fin@2026");
   const [supportPassword, setSupportPassword] = useState("Sup@2026");
   const [showForm, setShowForm] = useState(false);
+  const [formError, setFormError] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
 
   const teams: AdminTeam[] = store.teams || [];
@@ -39,8 +40,24 @@ export function AdminTeamsSection({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError("");
     const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
-    if (!cleanCode || adminPassword.length < 6) return;
+    if (cleanCode.length < 3) {
+      setFormError("Team code must be at least 3 characters (letters, digits, _).");
+      return;
+    }
+    if (adminPassword.length < 6) {
+      setFormError("Admin password must be at least 6 characters.");
+      return;
+    }
+    if (financePassword && financePassword.length < 6) {
+      setFormError("Finance password must be at least 6 characters.");
+      return;
+    }
+    if (supportPassword && supportPassword.length < 6) {
+      setFormError("Support password must be at least 6 characters.");
+      return;
+    }
     onCreateTeam({
       code: cleanCode,
       name: name.trim() || cleanCode,
@@ -142,6 +159,11 @@ export function AdminTeamsSection({
               />
             </div>
           </div>
+          {formError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+              {formError}
+            </div>
+          )}
           <div className="flex justify-end">
             <button
               type="submit"
@@ -164,12 +186,13 @@ export function AdminTeamsSection({
           const players = teamUsers.filter((u) => u.role === "PLAYER");
           const totalBal = players.reduce((s, p) => s + p.balance, 0);
 
+          const fmtPw = (pw?: string) => (pw && pw !== "********" ? pw : "(set on creation)");
           const copyBlock = [
             `Team: ${team.name} (${team.code})`,
             `Login URL: /adminlogin`,
-            teamAdmin ? `Admin: ${teamAdmin.uid} / ${teamAdmin.password}` : "",
-            teamFinance ? `Finance: ${teamFinance.uid} / ${teamFinance.password}` : "",
-            teamSupport ? `Support: ${teamSupport.uid} / ${teamSupport.password}` : "",
+            teamAdmin ? `Admin: ${teamAdmin.uid} / ${fmtPw(teamAdmin.password)}` : "",
+            teamFinance ? `Finance: ${teamFinance.uid} / ${fmtPw(teamFinance.password)}` : "",
+            teamSupport ? `Support: ${teamSupport.uid} / ${fmtPw(teamSupport.password)}` : "",
           ]
             .filter(Boolean)
             .join("\n");

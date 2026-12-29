@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Check } from "lucide-react";
 import {
   ZayranUser,
+  apiFetch,
+  getNextUid,
   loadZayranStore,
   saveZayranStore,
   setSessionUser,
-  tryApiFetch,
 } from "@/lib/zayran-store";
 import { BrandLogo } from "@/components/daman/BrandLogo";
 import {
@@ -105,8 +106,66 @@ export default function RegisterPage() {
     }
 
     setLoading(true);
-    const uid = `ZC${1011 + store.users.length}`;
+    const apiResult = await apiFetch<{ accessToken?: string; user?: Partial<ZayranUser> }>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          phone: cleanPhone,
+          password,
+          referralCode: inviteCode.trim() || undefined,
+        }),
+      }
+    );
+
+    if (!apiResult.ok && !apiResult.offline) {
+      setLoading(false);
+      setIsError(true);
+      setMsg(apiResult.error || "Registration failed.");
+      return;
+    }
+
     const bonus = store.platform.defaultWelcomeBonus;
+    if (apiResult.ok && apiResult.data?.user) {
+      const u = apiResult.data.user;
+      const registeredUser: ZayranUser = {
+        id: u.id || `usr-${Date.now()}`,
+        uid: (u.uid as string) || getNextUid(store.users),
+        phone: u.phone ?? cleanPhone,
+        email: u.email ?? null,
+        password,
+        displayName: (u.displayName as string) || `MEMBER${cleanPhone.slice(-4)}`,
+        role: "PLAYER",
+        teamId: (u.teamId as string | null) ?? null,
+        teamCode: (u.teamCode as string | null) ?? null,
+        teamName: (u.teamName as string | null) ?? null,
+        vipTier: (u.vipTier as string) || "VIP0",
+        country: countryCode === "+971" ? "AE" : "IN",
+        status: "ACTIVE",
+        balance: typeof u.balance === "number" ? u.balance : bonus,
+        locked: 0,
+        referralCode: (u.referralCode as string) || `ZAY${u.uid || cleanPhone.slice(-4)}`,
+        twoFactorEnabled: false,
+        totalWager: 0,
+        totalDeposits: 0,
+        totalWithdrawals: 0,
+        referralsCount: 0,
+        createdAt: new Date().toISOString(),
+        lastLoginAt: new Date().toISOString(),
+      };
+      saveZayranStore({ ...store, users: [registeredUser, ...store.users] });
+      setSessionUser(registeredUser, apiResult.data.accessToken);
+      setLoading(false);
+      setIsError(false);
+      setMsg(`Registered! Welcome bonus +₹${registeredUser.balance.toLocaleString("en-IN")} ZC added.`);
+      setTimeout(() => router.push("/"), 700);
+      return;
+    }
+
+    const referrer = inviteCode.trim()
+      ? store.users.find((u) => u.referralCode?.toUpperCase() === inviteCode.trim().toUpperCase())
+      : undefined;
+    const uid = getNextUid(store.users);
     const newUser: ZayranUser = {
       id: `usr-${Date.now()}`,
       uid,
@@ -115,6 +174,10 @@ export default function RegisterPage() {
       password,
       displayName: `MEMBER${cleanPhone.slice(-4)}`,
       role: "PLAYER",
+      teamId: referrer?.teamId || null,
+      teamCode: referrer?.teamCode || null,
+      teamName: referrer?.teamName || null,
+      parentAdminId: referrer?.id || null,
       vipTier: "VIP0",
       country: countryCode === "+971" ? "AE" : "IN",
       status: "ACTIVE",
@@ -132,15 +195,6 @@ export default function RegisterPage() {
 
     saveZayranStore({ ...store, users: [newUser, ...store.users] });
     setSessionUser(newUser);
-
-    await tryApiFetch("/auth/register", {
-      method: "POST",
-      body: JSON.stringify({
-        phone: cleanPhone,
-        password,
-        referralCode: inviteCode.trim() || undefined,
-      }),
-    });
 
     setLoading(false);
     setIsError(false);

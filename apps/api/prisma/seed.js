@@ -347,7 +347,7 @@ async function main() {
   const seededUsers = [];
   for (const u of DUMMY_USERS) {
     const team = teamsByCode[u.teamCode];
-    const ownerAdminId = adminIdByUid[u.teamCode] || null;
+    const ownerAdminId = adminIdByUid[u.teamCode.toLowerCase()] || null;
     const passwordHash = await bcrypt.hash(u.pw, 10);
     const existing = await prisma.user.findFirst({
       where: { OR: [{ uid: u.uid }, { phone: u.phone }, { email: u.email }] },

@@ -209,7 +209,7 @@ export class AdminController {
       config?: Record<string, unknown>;
     },
   ) {
-    return this.adminService.updateGame(req.adminUser.sub, id, body);
+    return this.adminService.updateGame(req.adminUser, id, body);
   }
 
   @UseGuards(AdminGuard)
@@ -227,7 +227,7 @@ export class AdminController {
   @UseGuards(AdminGuard)
   @Put('admin/promotions')
   savePromotions(@Req() req: AdminRequest, @Body() body: Record<string, unknown>) {
-    return this.adminService.savePromotions(req.adminUser.sub, body);
+    return this.adminService.savePromotions(req.adminUser, body);
   }
 
   @UseGuards(AdminGuard)
@@ -242,7 +242,7 @@ export class AdminController {
     @Req() req: AdminRequest,
     @Body() body: { platform?: Record<string, unknown>; popup?: Record<string, unknown> },
   ) {
-    return this.adminService.saveSettings(req.adminUser.sub, body);
+    return this.adminService.saveSettings(req.adminUser, body);
   }
 
   @UseGuards(AdminGuard)

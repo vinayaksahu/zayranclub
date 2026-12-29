@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as crypto from 'crypto';
 
@@ -10,12 +10,57 @@ export class WalletService {
     return process.env.ENABLE_PRODUCTION_USDT === 'true';
   }
 
+  private async getPlatformLimits() {
+    let minDeposit = 100;
+    let maxDeposit = 500000;
+    let minWithdrawal = 200;
+    let maxWithdrawal = 100000;
+    try {
+      const cfg = await this.prisma.systemSetting.findUnique({ where: { key: 'platform_config' } });
+      const val = cfg?.value as Record<string, unknown> | undefined;
+      if (val) {
+        if (typeof val.minDeposit === 'number') minDeposit = val.minDeposit;
+        if (typeof val.maxDeposit === 'number') maxDeposit = val.maxDeposit;
+        if (typeof val.minWithdrawal === 'number') minWithdrawal = val.minWithdrawal;
+        if (typeof val.maxWithdrawal === 'number') maxWithdrawal = val.maxWithdrawal;
+      }
+    } catch {
+      // use defaults
+    }
+    return { minDeposit, maxDeposit, minWithdrawal, maxWithdrawal };
+  }
+
+  private async assertActiveUser(userId: string) {
+    if (!userId?.trim()) {
+      throw new BadRequestException('User ID is required');
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { wallet: true },
+    });
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new ForbiddenException(`Account is ${user.status.toLowerCase()}`);
+    }
+    return user;
+  }
+
   async createSandboxDepositRequest(userId: string, network: 'TRC20' | 'BEP20', amount: number) {
     if (this.isProductionUsdtEnabled()) {
       throw new BadRequestException('Production USDT requires regulatory clearance');
     }
-    if (amount <= 0) {
+    if (network !== 'TRC20' && network !== 'BEP20') {
+      throw new BadRequestException('Unsupported network. Use TRC20 or BEP20');
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
       throw new BadRequestException('Amount must be positive');
+    }
+    await this.assertActiveUser(userId);
+    const { minDeposit, maxDeposit } = await this.getPlatformLimits();
+    if (amount < minDeposit || amount > maxDeposit) {
+      throw new BadRequestException(`Deposit must be between ${minDeposit} and ${maxDeposit}`);
     }
 
     const tokenContract =
@@ -49,18 +94,43 @@ export class WalletService {
     if (this.isProductionUsdtEnabled()) {
       throw new BadRequestException('Production USDT requires regulatory clearance');
     }
-    if (amount <= 0) {
+    if (network !== 'TRC20' && network !== 'BEP20') {
+      throw new BadRequestException('Unsupported network. Use TRC20 or BEP20');
+    }
+    if (!targetAddress?.trim() || targetAddress.trim().length < 6) {
+      throw new BadRequestException('Valid target wallet address is required');
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
       throw new BadRequestException('Amount must be positive');
     }
-    return this.prisma.withdrawalRequest.create({
-      data: {
-        userId,
-        network,
-        targetAddress,
-        amount,
-        isSandbox: true,
-        status: 'PENDING',
-      },
+    const user = await this.assertActiveUser(userId);
+    const { minWithdrawal, maxWithdrawal } = await this.getPlatformLimits();
+    if (amount < minWithdrawal || amount > maxWithdrawal) {
+      throw new BadRequestException(`Withdrawal must be between ${minWithdrawal} and ${maxWithdrawal}`);
+    }
+    const available = Number(user.wallet?.balance ?? 0) - Number(user.wallet?.locked ?? 0);
+    if (!user.wallet || available < amount) {
+      throw new BadRequestException('Insufficient available balance for withdrawal');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.virtualWallet.updateMany({
+        where: { userId, balance: { gte: Number(user.wallet!.locked) + amount } },
+        data: { locked: { increment: amount } },
+      });
+      if (updated.count === 0) {
+        throw new BadRequestException('Insufficient available balance for withdrawal');
+      }
+      return tx.withdrawalRequest.create({
+        data: {
+          userId,
+          network,
+          targetAddress: targetAddress.trim(),
+          amount,
+          isSandbox: true,
+          status: 'PENDING',
+        },
+      });
     });
   }
 

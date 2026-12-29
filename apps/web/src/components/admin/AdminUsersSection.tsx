@@ -18,15 +18,20 @@ import {
 } from "lucide-react";
 import {
   AdminRole,
+  AdminTeam,
   UserRole,
   UserStatus,
   ZayranStoreState,
   ZayranUser,
+  getNextUid,
   isAdminRole,
 } from "@/lib/zayran-store";
 
 interface AdminUsersSectionProps {
   store: ZayranStoreState;
+  isRoot?: boolean;
+  currentRole?: UserRole;
+  teams?: AdminTeam[];
   onCreateUser: (payload: {
     uid: string;
     phone: string;
@@ -37,6 +42,7 @@ interface AdminUsersSectionProps {
     vipTier: string;
     country: string;
     initialBalance: number;
+    teamId?: string;
   }) => void;
   onUpdateUser: (
     userId: string,
@@ -47,7 +53,8 @@ interface AdminUsersSectionProps {
 }
 
 const VIP_TIERS = ["VIP0", "VIP1", "VIP2", "VIP3", "VIP4", "VIP5"];
-const ROLES: UserRole[] = ["PLAYER", "ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN"];
+const ALL_ROLES: UserRole[] = ["PLAYER", "ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN"];
+const TEAM_ASSIGNABLE_ROLES: UserRole[] = ["PLAYER", "FINANCE_ADMIN", "SUPPORT_ADMIN"];
 
 function statusBadgeClass(status: UserStatus) {
   if (status === "ACTIVE") return "bg-emerald-100 text-emerald-700";
@@ -57,11 +64,26 @@ function statusBadgeClass(status: UserStatus) {
 
 export function AdminUsersSection({
   store,
+  isRoot = false,
+  currentRole = "ADMIN",
+  teams = [],
   onCreateUser,
   onUpdateUser,
   onAdjustWallet,
   onResetPassword,
 }: AdminUsersSectionProps) {
+  const canCreateUsers =
+    isRoot || currentRole === "ADMIN" || currentRole === "SUPER_ADMIN";
+  const canEditStatus =
+    isRoot || currentRole === "ADMIN" || currentRole === "SUPER_ADMIN" || currentRole === "SUPPORT_ADMIN";
+  const canChangeRole =
+    isRoot || currentRole === "ADMIN" || currentRole === "SUPER_ADMIN";
+  const canAdjustWallet =
+    isRoot || currentRole === "ADMIN" || currentRole === "SUPER_ADMIN" || currentRole === "FINANCE_ADMIN";
+  const canResetPassword =
+    isRoot || currentRole === "ADMIN" || currentRole === "SUPER_ADMIN";
+  const assignableRoles = isRoot ? ALL_ROLES : TEAM_ASSIGNABLE_ROLES;
+
   const [subTab, setSubTab] = useState<"directory" | "credentials">("directory");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | UserStatus>("ALL");
@@ -76,10 +98,12 @@ export function AdminUsersSection({
   const [adjDir, setAdjDir] = useState<"CREDIT" | "DEBIT">("CREDIT");
   const [adjAmount, setAdjAmount] = useState("500");
   const [adjReason, setAdjReason] = useState("Bonus / Demo Credit Adjustment");
+  const [adjError, setAdjError] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [pwError, setPwError] = useState("");
 
   // Create user state
-  const [newUid, setNewUid] = useState(`ZC${1011 + store.users.length}`);
+  const [newUid, setNewUid] = useState(() => getNextUid(store.users));
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -88,6 +112,8 @@ export function AdminUsersSection({
   const [newVip, setNewVip] = useState("VIP1");
   const [newCountry, setNewCountry] = useState("IN");
   const [newBalance, setNewBalance] = useState("10000");
+  const [newTeamId, setNewTeamId] = useState(teams[0]?.id || "");
+  const [createError, setCreateError] = useState("");
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -118,9 +144,37 @@ export function AdminUsersSection({
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || (!newPhone.trim() && !newEmail.trim())) return;
+    setCreateError("");
+    const uidClean = newUid.trim() || getNextUid(store.users);
+    if (!newName.trim()) {
+      setCreateError("Display name is required.");
+      return;
+    }
+    if (!newPhone.trim() && !newEmail.trim()) {
+      setCreateError("Provide at least a phone number or email.");
+      return;
+    }
+    if (newPw.length < 6) {
+      setCreateError("Password must be at least 6 characters.");
+      return;
+    }
+    const bal = Number(newBalance);
+    if (!Number.isFinite(bal) || bal < 0) {
+      setCreateError("Initial balance must be zero or greater.");
+      return;
+    }
+    const duplicate = store.users.find(
+      (u) =>
+        u.uid.toLowerCase() === uidClean.toLowerCase() ||
+        (newPhone.trim() && u.phone === newPhone.trim()) ||
+        (newEmail.trim() && u.email?.toLowerCase() === newEmail.trim().toLowerCase())
+    );
+    if (duplicate) {
+      setCreateError("A user with this UID, phone, or email already exists.");
+      return;
+    }
     onCreateUser({
-      uid: newUid.trim() || `ZC${1011 + store.users.length}`,
+      uid: uidClean,
       phone: newPhone.trim(),
       email: newEmail.trim(),
       password: newPw,
@@ -128,7 +182,8 @@ export function AdminUsersSection({
       role: newRole,
       vipTier: newVip,
       country: newCountry,
-      initialBalance: Number(newBalance) || 10000,
+      initialBalance: bal,
+      ...(isRoot && newTeamId ? { teamId: newTeamId } : {}),
     });
     setShowCreateModal(false);
     setNewName("");
@@ -162,19 +217,23 @@ export function AdminUsersSection({
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            <KeyRound className="w-4 h-4" /> 10 Dummy IDs &amp; Admin PWs
+            <KeyRound className="w-4 h-4" /> {dummyPlayers.length} Player IDs &amp; Admin PWs
           </button>
         </div>
 
-        <button
-          onClick={() => {
-            setNewUid(`ZC${1011 + store.users.length}`);
-            setShowCreateModal(true);
-          }}
-          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px]"
-        >
-          <UserPlus className="w-4 h-4" /> Create User / Admin
-        </button>
+        {canCreateUsers && (
+          <button
+            onClick={() => {
+              setCreateError("");
+              setNewUid(getNextUid(store.users));
+              setNewTeamId(teams[0]?.id || "");
+              setShowCreateModal(true);
+            }}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px]"
+          >
+            <UserPlus className="w-4 h-4" /> Create User / Admin
+          </button>
+        )}
       </div>
 
       {subTab === "credentials" ? (
@@ -230,11 +289,11 @@ export function AdminUsersSection({
             </div>
           </div>
 
-          {/* 10 Dummy Player Accounts */}
+          {/* Dummy Player Accounts */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
             <div>
               <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                10 Dummy Player Credentials (Phone / Email / UID &amp; Password)
+                {dummyPlayers.length} Dummy Player Credentials (Phone / Email / UID &amp; Password)
               </h3>
               <p className="text-xs text-slate-500">
                 Works on <code className="text-[#f95959]">/login</code> with Phone, Email, or UID
@@ -418,6 +477,7 @@ export function AdminUsersSection({
                         <div className="font-bold text-slate-900">{u.displayName}</div>
                         <div className="text-[11px] font-mono text-slate-500">
                           {u.uid} • {u.country}
+                          {isRoot && u.teamCode ? ` • ${u.teamCode}` : ""}
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -522,41 +582,44 @@ export function AdminUsersSection({
               </div>
 
               {/* Status Controls */}
-              <div className="space-y-2">
-                <label className="block font-bold text-slate-700">Account Status</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { status: "ACTIVE", icon: CheckCircle2, label: "Active", cls: "border-emerald-500 bg-emerald-50 text-emerald-700" },
-                      { status: "SUSPENDED", icon: PauseCircle, label: "Suspend", cls: "border-amber-500 bg-amber-50 text-amber-800" },
-                      { status: "BANNED", icon: Ban, label: "Ban", cls: "border-rose-500 bg-rose-50 text-rose-700" },
-                    ] as const
-                  ).map((item) => {
-                    const Icon = item.icon;
-                    const active = activeUserRecord.status === item.status;
-                    return (
-                      <button
-                        key={item.status}
-                        onClick={() => onUpdateUser(activeUserRecord.id, { status: item.status })}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 min-h-[42px] ${
-                          active ? item.cls : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" /> {item.label}
-                      </button>
-                    );
-                  })}
+              {canEditStatus && (
+                <div className="space-y-2">
+                  <label className="block font-bold text-slate-700">Account Status</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { status: "ACTIVE", icon: CheckCircle2, label: "Active", cls: "border-emerald-500 bg-emerald-50 text-emerald-700" },
+                        { status: "SUSPENDED", icon: PauseCircle, label: "Suspend", cls: "border-amber-500 bg-amber-50 text-amber-800" },
+                        { status: "BANNED", icon: Ban, label: "Ban", cls: "border-rose-500 bg-rose-50 text-rose-700" },
+                      ] as const
+                    ).map((item) => {
+                      const Icon = item.icon;
+                      const active = activeUserRecord.status === item.status;
+                      return (
+                        <button
+                          key={item.status}
+                          onClick={() => onUpdateUser(activeUserRecord.id, { status: item.status })}
+                          className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 min-h-[42px] ${
+                            active ? item.cls : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" /> {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* VIP & Role */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">VIP Tier</label>
                   <select
+                    disabled={!canEditStatus}
                     value={activeUserRecord.vipTier}
                     onChange={(e) => onUpdateUser(activeUserRecord.id, { vipTier: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold disabled:opacity-60"
                   >
                     {VIP_TIERS.map((t) => (
                       <option key={t} value={t}>
@@ -568,13 +631,14 @@ export function AdminUsersSection({
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">RBAC Role</label>
                   <select
+                    disabled={!canChangeRole}
                     value={activeUserRecord.role}
                     onChange={(e) =>
                       onUpdateUser(activeUserRecord.id, { role: e.target.value as AdminRole | "PLAYER" })
                     }
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold disabled:opacity-60"
                   >
-                    {ROLES.map((r) => (
+                    {Array.from(new Set([...assignableRoles, activeUserRecord.role])).map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
@@ -584,97 +648,123 @@ export function AdminUsersSection({
               </div>
 
               {/* Wallet Adjustment */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <Wallet className="w-4 h-4 text-[#f95959]" /> Manual Wallet Credit / Debit
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAdjDir("CREDIT")}
-                    className={`py-2 rounded-xl font-bold ${
-                      adjDir === "CREDIT"
-                        ? "bg-emerald-600 text-white"
-                        : "bg-white border border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    + Credit ZC
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAdjDir("DEBIT")}
-                    className={`py-2 rounded-xl font-bold ${
-                      adjDir === "DEBIT"
-                        ? "bg-rose-600 text-white"
-                        : "bg-white border border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    - Debit ZC
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    value={adjAmount}
-                    onChange={(e) => setAdjAmount(e.target.value)}
-                    placeholder="Amount"
-                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold"
-                  />
-                  <input
-                    type="text"
-                    value={adjReason}
-                    onChange={(e) => setAdjReason(e.target.value)}
-                    placeholder="Audit reason"
-                    className="px-3 py-2 rounded-xl bg-white border border-slate-200"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const amt = Number(adjAmount);
-                    if (amt > 0) {
-                      onAdjustWallet(activeUserRecord.id, adjDir, amt, adjReason);
-                    }
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold min-h-[40px]"
-                >
-                  Apply {adjDir} of ₹{Number(adjAmount || 0).toLocaleString("en-IN")}
-                </button>
-              </div>
-
-              {/* Password Reset */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <KeyRound className="w-4 h-4 text-amber-600" /> Password Reset
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-500">
-                    Current: {activeUserRecord.password}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password (min 6 chars)"
-                    className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200"
-                  />
+              {canAdjustWallet && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <Wallet className="w-4 h-4 text-[#f95959]" /> Manual Wallet Credit / Debit
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdjDir("CREDIT");
+                        setAdjError("");
+                      }}
+                      className={`py-2 rounded-xl font-bold ${
+                        adjDir === "CREDIT"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-white border border-slate-200 text-slate-600"
+                      }`}
+                    >
+                      + Credit ZC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdjDir("DEBIT");
+                        setAdjError("");
+                      }}
+                      className={`py-2 rounded-xl font-bold ${
+                        adjDir === "DEBIT"
+                          ? "bg-rose-600 text-white"
+                          : "bg-white border border-slate-200 text-slate-600"
+                      }`}
+                    >
+                      - Debit ZC
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      value={adjAmount}
+                      onChange={(e) => setAdjAmount(e.target.value)}
+                      placeholder="Amount"
+                      className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold"
+                    />
+                    <input
+                      type="text"
+                      value={adjReason}
+                      onChange={(e) => setAdjReason(e.target.value)}
+                      placeholder="Audit reason"
+                      className="px-3 py-2 rounded-xl bg-white border border-slate-200"
+                    />
+                  </div>
+                  {adjError && (
+                    <div className="text-rose-600 font-semibold">{adjError}</div>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      if (newPassword.trim().length >= 6) {
-                        onResetPassword(activeUserRecord.id, newPassword.trim());
-                        setNewPassword("");
+                      setAdjError("");
+                      const amt = Number(adjAmount);
+                      if (!Number.isFinite(amt) || amt <= 0) {
+                        setAdjError("Enter a valid positive amount.");
+                        return;
                       }
+                      if (adjDir === "DEBIT" && activeUserRecord.balance < amt) {
+                        setAdjError("Debit exceeds current user balance.");
+                        return;
+                      }
+                      onAdjustWallet(activeUserRecord.id, adjDir, amt, adjReason);
                     }}
-                    className="px-4 py-2 rounded-xl daman-gradient text-white font-bold shrink-0"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold min-h-[40px]"
                   >
-                    Update PW
+                    Apply {adjDir} of ₹{Number(adjAmount || 0).toLocaleString("en-IN")}
                   </button>
                 </div>
-              </div>
+              )}
+
+              {/* Password Reset */}
+              {canResetPassword && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <KeyRound className="w-4 h-4 text-amber-600" /> Password Reset
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-500">
+                      Current: {activeUserRecord.password}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password (min 6 chars)"
+                      className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPwError("");
+                        if (newPassword.trim().length < 6) {
+                          setPwError("New password must be at least 6 characters.");
+                          return;
+                        }
+                        onResetPassword(activeUserRecord.id, newPassword.trim());
+                        setNewPassword("");
+                      }}
+                      className="px-4 py-2 rounded-xl daman-gradient text-white font-bold shrink-0"
+                    >
+                      Update PW
+                    </button>
+                  </div>
+                  {pwError && (
+                    <div className="text-rose-600 font-semibold">{pwError}</div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -769,7 +859,7 @@ export function AdminUsersSection({
                     onChange={(e) => setNewRole(e.target.value as UserRole)}
                     className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
                   >
-                    {ROLES.map((r) => (
+                    {assignableRoles.map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
@@ -800,6 +890,28 @@ export function AdminUsersSection({
                   />
                 </div>
               </div>
+              {isRoot && teams.length > 0 && (
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Assign Team</label>
+                  <select
+                    value={newTeamId}
+                    onChange={(e) => setNewTeamId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold"
+                  >
+                    <option value="">No team (Global)</option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {createError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                  {createError}
+                </div>
+              )}
               <button
                 type="submit"
                 className="w-full py-3 rounded-xl daman-gradient text-white font-bold text-sm"

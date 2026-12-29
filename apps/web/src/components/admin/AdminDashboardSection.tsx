@@ -20,6 +20,7 @@ import { ZayranStoreState } from "@/lib/zayran-store";
 
 interface AdminDashboardSectionProps {
   store: ZayranStoreState;
+  canApproveFinance?: boolean;
   onNavigate: (tab: string) => void;
   onQuickApproveDeposit: (id: string) => void;
   onQuickRejectDeposit: (id: string) => void;
@@ -39,6 +40,7 @@ const WEEKLY_SERIES = [
 
 export function AdminDashboardSection({
   store,
+  canApproveFinance = true,
   onNavigate,
   onQuickApproveDeposit,
   onQuickRejectDeposit,
@@ -46,6 +48,7 @@ export function AdminDashboardSection({
   onQuickRejectWithdrawal,
 }: AdminDashboardSectionProps) {
   const players = store.users.filter((u) => u.role === "PLAYER");
+  const adminStaffCount = store.users.filter((u) => u.role !== "PLAYER").length;
   const activePlayers = players.filter((u) => u.status === "ACTIVE").length;
   const totalWalletBalance = players.reduce((acc, u) => acc + u.balance, 0);
 
@@ -160,7 +163,8 @@ export function AdminDashboardSection({
             {store.platform.platformName} Operations Overview
           </h2>
           <p className="text-xs text-slate-300">
-            10 seeded dummy users, 3 RBAC admins, 7 games, and 7 promotion engines are live.
+            {players.length} players, {adminStaffCount} admin staff, {store.games.length} games, and{" "}
+            {activePromoModules} / 7 promotion engines are live.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
@@ -169,7 +173,7 @@ export function AdminDashboardSection({
             className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition-colors min-h-[40px]"
           >
             <KeyRound className="w-3.5 h-3.5 text-amber-300" />
-            10 Dummy IDs &amp; PWs
+            User IDs &amp; PWs
           </button>
           <button
             onClick={() => onNavigate("settings")}
@@ -349,20 +353,22 @@ export function AdminDashboardSection({
                       Amount: <span className="font-bold text-emerald-700">₹{d.amount.toLocaleString("en-IN")}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => onQuickApproveDeposit(d.id)}
-                      className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                    </button>
-                    <button
-                      onClick={() => onQuickRejectDeposit(d.id)}
-                      className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
-                    >
-                      <XCircle className="w-3.5 h-3.5" /> Reject
-                    </button>
-                  </div>
+                  {canApproveFinance && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => onQuickApproveDeposit(d.id)}
+                        className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                      </button>
+                      <button
+                        onClick={() => onQuickRejectDeposit(d.id)}
+                        className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
 
@@ -390,20 +396,22 @@ export function AdminDashboardSection({
                       <span className="font-mono text-[11px]">{w.targetAddress}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => onQuickApproveWithdrawal(w.id)}
-                      className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Payout
-                    </button>
-                    <button
-                      onClick={() => onQuickRejectWithdrawal(w.id)}
-                      className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
-                    >
-                      <XCircle className="w-3.5 h-3.5" /> Reject
-                    </button>
-                  </div>
+                  {canApproveFinance && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => onQuickApproveWithdrawal(w.id)}
+                        className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Payout
+                      </button>
+                      <button
+                        onClick={() => onQuickRejectWithdrawal(w.id)}
+                        className="flex-1 sm:flex-none px-3 py-2 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center justify-center gap-1 min-h-[38px]"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

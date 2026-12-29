@@ -143,10 +143,10 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(true);
+    let updated = false;
     try {
       const store = loadZayranStore();
       const target = tab === "phone" ? phone.trim() : email.trim().toLowerCase();
-      let updated = false;
       const nextUsers = store.users.map((u) => {
         const match =
           tab === "phone"
@@ -166,6 +166,11 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(false);
+    if (!updated) {
+      setIsError(true);
+      setMsg("No matching account found for this phone number or email.");
+      return;
+    }
     setIsError(false);
     setMsg("Successfully modified! Redirecting to Log in...");
     setTimeout(() => router.push("/login"), 900);

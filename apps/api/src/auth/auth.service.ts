@@ -187,18 +187,53 @@ export class AuthService {
     });
 
     let welcomeBonus = 10000;
+    let allowRegistrations = true;
+    let requireInviteCode = false;
     try {
       const cfg = await this.prisma.systemSetting.findUnique({ where: { key: 'platform_config' } });
       const val = cfg?.value as Record<string, unknown> | undefined;
-      if (val && typeof val.defaultWelcomeBonus === 'number') {
-        welcomeBonus = val.defaultWelcomeBonus;
+      if (val) {
+        if (typeof val.defaultWelcomeBonus === 'number') welcomeBonus = val.defaultWelcomeBonus;
+        if (typeof val.allowRegistrations === 'boolean') allowRegistrations = val.allowRegistrations;
+        if (typeof val.requireInviteCode === 'boolean') requireInviteCode = val.requireInviteCode;
       }
     } catch {
       // ignore
     }
 
-    const count = await this.prisma.user.count();
-    const uid = `ZC${1001 + count}`;
+    if (!allowRegistrations) {
+      throw new ForbiddenException('New registrations are currently paused');
+    }
+    if (requireInviteCode && !body.referralCode?.trim()) {
+      throw new BadRequestException('An invite code is required to register');
+    }
+
+    let referrer: { id: string; teamId: string | null } | null = null;
+    if (body.referralCode?.trim()) {
+      const refCode = await this.prisma.referralCode.findUnique({
+        where: { code: body.referralCode.trim() },
+        include: { user: { select: { id: true, teamId: true } } },
+      });
+      if (refCode) {
+        referrer = refCode.user;
+      } else if (requireInviteCode) {
+        throw new BadRequestException('Invalid invitation code');
+      }
+    }
+
+    const existingUids = await this.prisma.user.findMany({
+      where: { uid: { startsWith: 'ZC' } },
+      select: { uid: true },
+    });
+    let maxNum = 1000;
+    for (const row of existingUids) {
+      const m = row.uid?.match(/^ZC(\d+)$/i);
+      if (m) {
+        const n = Number(m[1]);
+        if (Number.isFinite(n) && n > maxNum) maxNum = n;
+      }
+    }
+    const uid = `ZC${maxNum + 1}`;
     const passwordHash = await this.hashPassword(body.password);
 
     const created = await this.prisma.user.create({
@@ -209,6 +244,8 @@ export class AuthService {
         passwordHash,
         status: 'ACTIVE',
         roleId: playerRole.id,
+        teamId: referrer?.teamId || null,
+        parentAdminId: referrer?.id || null,
         profile: {
           create: {
             displayName: body.displayName?.trim() || `MEMBER${(rawPhone || rawEmail).slice(-4).toUpperCase()}`,
@@ -233,24 +270,20 @@ export class AuthService {
         profile: true,
         wallet: true,
         referralCode: true,
+        team: true,
       },
     });
 
-    if (body.referralCode) {
-      const refCode = await this.prisma.referralCode.findUnique({
-        where: { code: body.referralCode.trim() },
-      });
-      if (refCode && refCode.userId !== created.id) {
-        await this.prisma.referralRelationship
-          .create({
-            data: {
-              referrerId: refCode.userId,
-              referredId: created.id,
-              level: 1,
-            },
-          })
-          .catch(() => undefined);
-      }
+    if (referrer && referrer.id !== created.id) {
+      await this.prisma.referralRelationship
+        .create({
+          data: {
+            referrerId: referrer.id,
+            referredId: created.id,
+            level: 1,
+          },
+        })
+        .catch(() => undefined);
     }
 
     return {
@@ -260,6 +293,9 @@ export class AuthService {
         email: created.email,
         phone: created.phone,
         status: created.status,
+        teamId: created.teamId || null,
+        teamCode: created.team?.code || null,
+        teamName: created.team?.name || null,
         displayName: created.profile?.displayName,
         vipTier: created.profile?.vipTier,
         balance: Number(created.wallet?.balance ?? welcomeBonus),
