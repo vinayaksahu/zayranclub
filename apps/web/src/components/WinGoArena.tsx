@@ -300,7 +300,12 @@ export function WinGoArena() {
   const chartCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartPointRefs = useRef<(HTMLDivElement | null)[]>([]);
   const myBetsRef = useRef<MyBetItem[]>([]);
-  const settledKeysRef = useRef<Set<string>>(new Set());
+  const historiesRef = useRef<Record<IntervalVal, GameRoundItem[]>>({
+    0.5: [],
+    1: [],
+    3: [],
+    5: [],
+  });
   const balanceRef = useRef<number>(10000);
   const intervalValRef = useRef<IntervalVal>(initialMode);
   const lastPeriodRef = useRef<Record<IntervalVal, string>>({
@@ -309,6 +314,25 @@ export function WinGoArena() {
     3: "",
     5: "",
   });
+
+  const persistWinGo = useCallback(
+    (nextBets: MyBetItem[], nextHistories: Record<IntervalVal, GameRoundItem[]>) => {
+      myBetsRef.current = nextBets;
+      historiesRef.current = nextHistories;
+      try {
+        localStorage.setItem(
+          WINGO_LOCAL_KEY,
+          JSON.stringify({
+            myBets: nextBets.slice(0, 80),
+            histories: nextHistories,
+          })
+        );
+      } catch {
+        // ignore
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     intervalValRef.current = intervalVal;
@@ -394,6 +418,9 @@ export function WinGoArena() {
       5: seedHistoryForMode(300, "10003", now),
     };
 
+    let loadedBets: MyBetItem[] = [];
+    let loadedHistories: Record<IntervalVal, GameRoundItem[]> = initialHistories;
+
     try {
       const raw = localStorage.getItem(WINGO_LOCAL_KEY);
       if (raw) {
@@ -402,11 +429,10 @@ export function WinGoArena() {
           histories?: Partial<Record<IntervalVal, GameRoundItem[]>>;
         };
         if (parsed.myBets && Array.isArray(parsed.myBets)) {
-          setMyBets(parsed.myBets);
-          myBetsRef.current = parsed.myBets;
+          loadedBets = parsed.myBets;
         }
         if (parsed.histories) {
-          setHistories({
+          loadedHistories = {
             0.5:
               parsed.histories[0.5] && parsed.histories[0.5].length >= 50
                 ? parsed.histories[0.5]
@@ -423,16 +449,17 @@ export function WinGoArena() {
               parsed.histories[5] && parsed.histories[5].length >= 50
                 ? parsed.histories[5]
                 : initialHistories[5],
-          });
-        } else {
-          setHistories(initialHistories);
+          };
         }
-      } else {
-        setHistories(initialHistories);
       }
     } catch {
-      setHistories(initialHistories);
+      loadedHistories = initialHistories;
     }
+
+    myBetsRef.current = loadedBets;
+    historiesRef.current = loadedHistories;
+    setMyBets(loadedBets);
+    setHistories(loadedHistories);
 
     setNowMs(now);
     setMounted(true);
@@ -449,10 +476,9 @@ export function WinGoArena() {
     };
   }, []);
 
-  // Persist WinGo local state
+  // Persist WinGo local state (refs are updated synchronously by persistWinGo to avoid races)
   useEffect(() => {
     if (!mounted) return;
-    myBetsRef.current = myBets;
     try {
       localStorage.setItem(
         WINGO_LOCAL_KEY,
@@ -494,178 +520,255 @@ export function WinGoArena() {
     });
   };
 
-  // Settle completed period across any of the 4 modes
-  const settlePeriod = useCallback((mode: (typeof MODES)[number], endedPeriod: string) => {
-    const settleKey = `${mode.value}:${endedPeriod}`;
-    if (settledKeysRef.current.has(settleKey)) return;
-    settledKeysRef.current.add(settleKey);
-
-    const winNum = drawRandomDigit();
-    const winSize: "Big" | "Small" = winNum > 4 ? "Big" : "Small";
-    const winColors = getWinColors(winNum);
-
-    setHistories((prev) => {
-      const existing = prev[mode.value] || [];
-      if (existing.some((r) => r.period === endedPeriod)) return prev;
-      return {
-        ...prev,
-        [mode.value]: [{ period: endedPeriod, winNumber: winNum }, ...existing].slice(0, 100),
+  // Reconcile & settle ALL completed/overdue periods atomically (fixes multi-bet & reload Pending bug)
+  const reconcileAllModes = useCallback(
+    (now: number, isBootCatchup = false) => {
+      let nextHistories: Record<IntervalVal, GameRoundItem[]> = {
+        0.5: historiesRef.current[0.5] || [],
+        1: historiesRef.current[1] || [],
+        3: historiesRef.current[3] || [],
+        5: historiesRef.current[5] || [],
       };
-    });
+      let nextBets = [...myBetsRef.current];
+      let historiesChanged = false;
+      let betsChanged = false;
+      let totalPayoutAllModes = 0;
+      const newHistoryRecords: {
+        id: string;
+        roundNumber: string;
+        gameType: "BIG_SMALL";
+        gameName: string;
+        uid: string;
+        displayName: string;
+        wager: number;
+        payout: number;
+        multiplier: number;
+        choice: string;
+        isWin: boolean;
+        outcomeHash: string;
+        createdAt: string;
+      }[] = [];
+      let popupToShow: WinLossPopupData | null = null;
+      const user = getSessionUser();
 
-    if (mode.value === intervalValRef.current) {
-      setBallAnimKey((k) => k + 1);
-    }
+      MODES.forEach((mode) => {
+        const info = getCurrentPeriodInfo(mode.sec, mode.code, now);
+        const prevPeriod = lastPeriodRef.current[mode.value];
+        const transitioned = Boolean(prevPeriod && prevPeriod !== info.period);
 
-    const currentBets = myBetsRef.current;
-    const matching = currentBets.filter(
-      (b) => b.period === endedPeriod && b.interval === mode.value && b.status === "PENDING"
-    );
-    if (matching.length === 0) return;
-
-    let totalWager = 0;
-    let totalPayout = 0;
-
-    const updatedBets = currentBets.map((b) => {
-      if (b.period !== endedPeriod || b.interval !== mode.value || b.status !== "PENDING") {
-        return b;
-      }
-      totalWager += b.betAmount;
-      const fee = Number((b.betAmount * 0.02).toFixed(2));
-      const contract = Number((b.betAmount - fee).toFixed(2));
-      let mult = 0;
-
-      if (/^\d$/.test(b.select)) {
-        if (Number(b.select) === winNum) mult = 9;
-      } else if (b.select === "Violet") {
-        if (winNum === 0 || winNum === 5) mult = 4.5;
-      } else if (b.select === "Green") {
-        if ([1, 3, 7, 9].includes(winNum)) mult = 2;
-        else if (winNum === 5) mult = 1.5;
-      } else if (b.select === "Red") {
-        if ([2, 4, 6, 8].includes(winNum)) mult = 2;
-        else if (winNum === 0) mult = 1.5;
-      } else if (b.select === "Big") {
-        if (winNum >= 5) mult = 2;
-      } else if (b.select === "Small") {
-        if (winNum <= 4) mult = 2;
-      }
-
-      const payout = Number((contract * mult).toFixed(2));
-      totalPayout += payout;
-      const isWin = payout > 0;
-
-      return {
-        ...b,
-        contractAmount: contract,
-        status: isWin ? ("WIN" as const) : ("LOSE" as const),
-        winNumber: winNum,
-        winAmount: payout,
-        charge: fee,
-        netWinAmount: isWin ? payout : -b.betAmount,
-      };
-    });
-
-    myBetsRef.current = updatedBets;
-    setMyBets(updatedBets);
-
-    const store = loadZayranStore();
-    const user = getSessionUser();
-    if (totalPayout > 0) {
-      const nextBal = Number((balanceRef.current + totalPayout).toFixed(2));
-      balanceRef.current = nextBal;
-      setBalance(nextBal);
-      if (!user) {
-        try {
-          localStorage.setItem("zayran_guest_balance", String(nextBal));
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    const newHistoryRecords = matching.map((b, idx) => {
-      const settled = updatedBets.find((u) => u.id === b.id) || b;
-      return {
-        id: `gh-${Date.now()}-${idx}`,
-        roundNumber: endedPeriod,
-        gameType: "BIG_SMALL" as const,
-        gameName: `WinGo ${mode.label}`,
-        uid: user?.uid || "DEMO",
-        displayName: user?.displayName || "Demo Member",
-        wager: b.betAmount,
-        payout: settled.winAmount,
-        multiplier: b.betAmount > 0 ? Number((settled.winAmount / b.betAmount).toFixed(2)) : 0,
-        choice: `${b.select} (${mode.label})`,
-        isWin: settled.status === "WIN",
-        outcomeHash: Math.random().toString(16).slice(2, 18),
-        createdAt: new Date().toISOString(),
-      };
-    });
-
-    saveZayranStore({
-      ...store,
-      users: user
-        ? store.users.map((u) =>
-            u.id === user.id
-              ? {
-                  ...u,
-                  balance: Number((u.balance + totalPayout).toFixed(2)),
-                }
-              : u
+        // Gather ALL ended periods: the just-ended transition period AND any overdue PENDING bet periods
+        const overduePeriods = nextBets
+          .filter(
+            (b) =>
+              b.interval === mode.value &&
+              b.status === "PENDING" &&
+              b.period < info.period
           )
-        : store.users,
-      gameHistory: [...newHistoryRecords, ...store.gameHistory].slice(0, 50),
-    });
+          .map((b) => b.period);
 
-    if (mode.value === intervalValRef.current) {
-      const isWin = totalPayout > 0;
-      if (isWin) gameAudio.wingoWin();
-      else gameAudio.wingoLose();
+        const targetPeriodsSet = new Set<string>(overduePeriods);
+        if (transitioned) targetPeriodsSet.add(prevPeriod);
+        if (targetPeriodsSet.size === 0) {
+          lastPeriodRef.current[mode.value] = info.period;
+          return;
+        }
 
-      setWinLossModal({
-        isWin,
-        winNumber: winNum,
-        winSize,
-        winColors,
-        winAmount: Number(totalPayout.toFixed(2)),
-        wagerAmount: Number(totalWager.toFixed(2)),
-        period: endedPeriod,
-        modeLabel: mode.label,
+        const targetPeriods = Array.from(targetPeriodsSet).sort();
+        let modeHistory = nextHistories[mode.value];
+
+        targetPeriods.forEach((endedPeriod) => {
+          const existingRound = modeHistory.find((r) => r.period === endedPeriod);
+          const winNum = existingRound
+            ? existingRound.winNumber
+            : isBootCatchup
+            ? hashDigit(`${mode.code}:${endedPeriod}`)
+            : drawRandomDigit();
+          const winSize: "Big" | "Small" = winNum > 4 ? "Big" : "Small";
+          const winColors = getWinColors(winNum);
+
+          if (!existingRound) {
+            modeHistory = [{ period: endedPeriod, winNumber: winNum }, ...modeHistory]
+              .sort((a, b) => (b.period > a.period ? 1 : b.period < a.period ? -1 : 0))
+              .slice(0, 100);
+            historiesChanged = true;
+          }
+
+          if (mode.value === intervalValRef.current && transitioned && endedPeriod === prevPeriod) {
+            setBallAnimKey((k) => k + 1);
+          }
+
+          const matching = nextBets.filter(
+            (b) => b.period === endedPeriod && b.interval === mode.value && b.status === "PENDING"
+          );
+          if (matching.length === 0) return;
+
+          betsChanged = true;
+          let periodWager = 0;
+          let periodPayout = 0;
+
+          nextBets = nextBets.map((b) => {
+            if (b.period !== endedPeriod || b.interval !== mode.value || b.status !== "PENDING") {
+              return b;
+            }
+            periodWager += b.betAmount;
+            const fee = Number((b.betAmount * 0.02).toFixed(2));
+            const contract = Number((b.betAmount - fee).toFixed(2));
+            let mult = 0;
+
+            if (/^\d$/.test(b.select)) {
+              if (Number(b.select) === winNum) mult = 9;
+            } else if (b.select === "Violet") {
+              if (winNum === 0 || winNum === 5) mult = 4.5;
+            } else if (b.select === "Green") {
+              if ([1, 3, 7, 9].includes(winNum)) mult = 2;
+              else if (winNum === 5) mult = 1.5;
+            } else if (b.select === "Red") {
+              if ([2, 4, 6, 8].includes(winNum)) mult = 2;
+              else if (winNum === 0) mult = 1.5;
+            } else if (b.select === "Big") {
+              if (winNum >= 5) mult = 2;
+            } else if (b.select === "Small") {
+              if (winNum <= 4) mult = 2;
+            }
+
+            const payout = Number((contract * mult).toFixed(2));
+            periodPayout += payout;
+            const isWin = payout > 0;
+
+            newHistoryRecords.push({
+              id: `gh-${Date.now()}-${mode.code}-${endedPeriod}-${b.id.slice(-4)}`,
+              roundNumber: endedPeriod,
+              gameType: "BIG_SMALL",
+              gameName: `WinGo ${mode.label}`,
+              uid: user?.uid || "DEMO",
+              displayName: user?.displayName || "Demo Member",
+              wager: b.betAmount,
+              payout,
+              multiplier: b.betAmount > 0 ? Number((payout / b.betAmount).toFixed(2)) : 0,
+              choice: `${b.select} (${mode.label})`,
+              isWin,
+              outcomeHash: Math.random().toString(16).slice(2, 18),
+              createdAt: new Date().toISOString(),
+            });
+
+            return {
+              ...b,
+              contractAmount: contract,
+              status: isWin ? ("WIN" as const) : ("LOSE" as const),
+              winNumber: winNum,
+              winAmount: payout,
+              charge: fee,
+              netWinAmount: isWin ? payout : -b.betAmount,
+            };
+          });
+
+          totalPayoutAllModes = Number((totalPayoutAllModes + periodPayout).toFixed(2));
+
+          if (mode.value === intervalValRef.current && !isBootCatchup) {
+            popupToShow = {
+              isWin: periodPayout > 0,
+              winNumber: winNum,
+              winSize,
+              winColors,
+              winAmount: Number(periodPayout.toFixed(2)),
+              wagerAmount: Number(periodWager.toFixed(2)),
+              period: endedPeriod,
+              modeLabel: mode.label,
+            };
+          }
+        });
+
+        nextHistories[mode.value] = modeHistory;
+        lastPeriodRef.current[mode.value] = info.period;
       });
-    }
-  }, []);
 
-  // Master 1-second UTC-synced ticker for all 4 rooms
+      if (historiesChanged || betsChanged) {
+        persistWinGo(nextBets, nextHistories);
+        if (historiesChanged) setHistories(nextHistories);
+        if (betsChanged) setMyBets(nextBets);
+      }
+
+      if (betsChanged) {
+        const store = loadZayranStore();
+        if (totalPayoutAllModes > 0) {
+          const nextBal = Number((balanceRef.current + totalPayoutAllModes).toFixed(2));
+          balanceRef.current = nextBal;
+          setBalance(nextBal);
+          if (!user) {
+            try {
+              localStorage.setItem("zayran_guest_balance", String(nextBal));
+            } catch {
+              // ignore
+            }
+          }
+        }
+
+        saveZayranStore({
+          ...store,
+          users: user
+            ? store.users.map((u) =>
+                u.id === user.id
+                  ? {
+                      ...u,
+                      balance: Number((u.balance + totalPayoutAllModes).toFixed(2)),
+                    }
+                  : u
+              )
+            : store.users,
+          gameHistory: [...newHistoryRecords, ...store.gameHistory].slice(0, 50),
+        });
+      }
+
+      if (popupToShow) {
+        const p = popupToShow as WinLossPopupData;
+        if (p.isWin) gameAudio.wingoWin();
+        else gameAudio.wingoLose();
+        setWinLossModal(p);
+      }
+    },
+    [persistWinGo]
+  );
+
+  // Master 1-second UTC-synced ticker + visibility/focus catch-up for all 4 rooms
   useEffect(() => {
     if (!mounted) return;
+    // Immediately catch up any overdue PENDING bets loaded from localStorage on mount
+    reconcileAllModes(Date.now(), true);
+
     const tick = () => {
       const now = Date.now();
       setNowMs(now);
 
-      MODES.forEach((m) => {
-        const info = getCurrentPeriodInfo(m.sec, m.code, now);
-        const prevPeriod = lastPeriodRef.current[m.value];
-        if (prevPeriod && prevPeriod !== info.period) {
-          settlePeriod(m, prevPeriod);
-          if (m.value === intervalValRef.current) {
-            gameAudio.wingoFinal();
-          }
-        } else if (
-          m.value === intervalValRef.current &&
-          info.secondsLeft <= 5 &&
-          info.secondsLeft > 0
-        ) {
-          gameAudio.wingoTick();
-        }
-        lastPeriodRef.current[m.value] = info.period;
-      });
+      const active = MODES.find((m) => m.value === intervalValRef.current) || MODES[0];
+      const activePrev = lastPeriodRef.current[active.value];
+      const activeInfo = getCurrentPeriodInfo(active.sec, active.code, now);
+
+      reconcileAllModes(now, false);
+
+      if (activePrev && activePrev !== activeInfo.period) {
+        gameAudio.wingoFinal();
+      } else if (activeInfo.secondsLeft <= 5 && activeInfo.secondsLeft > 0) {
+        gameAudio.wingoTick();
+      }
     };
 
-    tick();
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        const now = Date.now();
+        setNowMs(now);
+        reconcileAllModes(now, false);
+      }
+    };
+
     const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [mounted, settlePeriod]);
+    window.addEventListener("focus", onVisibilityOrFocus);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+    };
+  }, [mounted, reconcileAllModes]);
 
   // Pagination & derived slices
   const modeHistory = histories[intervalVal] || [];
@@ -874,11 +977,11 @@ export function WinGoArena() {
     };
 
     const nextBets = [newBet, ...myBetsRef.current];
-    myBetsRef.current = nextBets;
+    persistWinGo(nextBets, historiesRef.current);
     setMyBets(nextBets);
     setBetOn(null);
     gameAudio.wingoBetSuccess();
-    showToast("success", "Betting succeeded");
+    showToast("success", "Bet Successful");
   };
 
   const handleRefreshWallet = () => {
@@ -911,11 +1014,11 @@ export function WinGoArena() {
 
   return (
     <div className="min-h-screen bg-[#242424] text-[#F5F3F0] pb-16">
-      {/* Toast Notification */}
+      {/* Toast Notification (exact BDG dark translucent centered pill) */}
       {toast && (
         <div
-          className={`fixed top-14 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-lg shadow-xl text-xs font-bold text-white flex items-center gap-2 animate-popup-zoom ${
-            toast.type === "success" ? "bg-[#17B15E]" : "bg-[#D23838]"
+          className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[90] px-5 py-2.5 rounded-[8px] shadow-2xl text-[13px] font-medium text-white flex items-center justify-center animate-popup-zoom ${
+            toast.type === "error" ? "bg-[#D23838]/95" : "bg-black/80"
           }`}
         >
           <span>{toast.msg}</span>
@@ -1569,34 +1672,29 @@ export function WinGoArena() {
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                          <div
-                            className={`inline-flex items-center justify-center min-w-[74px] h-[24px] px-2.5 rounded-[5px] border text-[11px] font-medium ${
-                              isPending
-                                ? "border-[#d9ac4f] text-[#d9ac4f]"
-                                : isSuccess
-                                ? "border-[#17B15E] text-[#17B15E]"
-                                : "border-[#D23838] text-[#D23838]"
-                            }`}
-                          >
-                            {isPending ? "Pending" : isSuccess ? "Win" : "Lose"}
+                        {/* Exact BDG behavior: right side is blank while Pending/Unpaid */}
+                        {!isPending && (
+                          <div className="text-right shrink-0">
+                            <div
+                              className={`inline-flex items-center justify-center min-w-[74px] h-[24px] px-2.5 rounded-[5px] border text-[11px] font-medium ${
+                                isSuccess
+                                  ? "border-[#17B15E] text-[#17B15E]"
+                                  : "border-[#D23838] text-[#D23838]"
+                              }`}
+                            >
+                              {isSuccess ? "Win" : "Lose"}
+                            </div>
+                            <div
+                              className={`text-[13px] font-semibold tabular-nums mt-1 ${
+                                isSuccess ? "text-[#13c164]" : "text-[#D23838]"
+                              }`}
+                            >
+                              {isSuccess
+                                ? `+₹${bet.winAmount.toFixed(2)}`
+                                : `-₹${bet.betAmount.toFixed(2)}`}
+                            </div>
                           </div>
-                          <div
-                            className={`text-[13px] font-semibold tabular-nums mt-1 ${
-                              isPending
-                                ? "text-[#d9ac4f]"
-                                : isSuccess
-                                ? "text-[#13c164]"
-                                : "text-[#D23838]"
-                            }`}
-                          >
-                            {isPending
-                              ? `₹${bet.betAmount.toFixed(2)}`
-                              : isSuccess
-                              ? `+₹${bet.winAmount.toFixed(2)}`
-                              : `-₹${bet.betAmount.toFixed(2)}`}
-                          </div>
-                        </div>
+                        )}
                       </button>
 
                       {/* Exact 11-line BDG Details Panel (.list-detail) */}
@@ -1667,7 +1765,7 @@ export function WinGoArena() {
                           <div className="bg-[#4D4D4C] rounded-[5px] px-2.5 h-[30px] flex items-center justify-between">
                             <span className="text-[#F5F3F0]">Result</span>
                             {isPending ? (
-                              <span className="text-[#d9ac4f]">--</span>
+                              <span className="text-[#A8A5A1]">--</span>
                             ) : (
                               <div className="flex items-center gap-1.5">
                                 <span className="text-[#A8A5A1] tabular-nums">{winNum}</span>
@@ -1698,29 +1796,29 @@ export function WinGoArena() {
                             <span className="text-[#A8A5A1]">{bet.select}</span>
                           </div>
 
-                          {/* 9. Status */}
+                          {/* 9. Status (exact BDG: Win / Lose / Unpaid) */}
                           <div className="bg-[#4D4D4C] rounded-[5px] px-2.5 h-[30px] flex items-center justify-between">
                             <span className="text-[#F5F3F0]">Status</span>
                             <span
                               className={
                                 isPending
-                                  ? "text-[#d9ac4f]"
+                                  ? "text-[#A8A5A1]"
                                   : isSuccess
                                   ? "text-[#17B15E]"
                                   : "text-[#D23838]"
                               }
                             >
-                              {isPending ? "Pending" : isSuccess ? "Win" : "Lose"}
+                              {isPending ? "Unpaid" : isSuccess ? "Win" : "Lose"}
                             </span>
                           </div>
 
-                          {/* 10. Win/lose */}
+                          {/* 10. Win/lose (exact BDG: "+ ₹1.96" / "-₹1.00" / "--") */}
                           <div className="bg-[#4D4D4C] rounded-[5px] px-2.5 h-[30px] flex items-center justify-between">
                             <span className="text-[#F5F3F0]">Win/lose</span>
                             <span
                               className={`tabular-nums ${
                                 isPending
-                                  ? "text-[#d9ac4f]"
+                                  ? "text-[#A8A5A1]"
                                   : isSuccess
                                   ? "text-[#17B15E]"
                                   : "text-[#D23838]"
@@ -1730,7 +1828,7 @@ export function WinGoArena() {
                                 ? "--"
                                 : isSuccess
                                 ? `+ ₹${bet.winAmount.toFixed(2)}`
-                                : `- ₹${bet.betAmount.toFixed(2)}`}
+                                : `-₹${bet.betAmount.toFixed(2)}`}
                             </span>
                           </div>
 
