@@ -21,10 +21,19 @@
   --norm-purple-color: #c86eff;
   --norm-blue-color: #6ea8f4;
 
-  /* Legacy vars kept for game arenas */
+  /* BDG WinGo exact theme tokens */
   --bg-app: #1f1f1f;
-  --bg-wingo: #292929;
-  --bg-wingo-card: #3a3a3a;
+  --bg-wingo: #242424;
+  --bg-wingo-card: #333332;
+  --bg-wingo-elevated: #4d4d4c;
+  --bg-wingo-thead: #3a3947;
+  --wingo-gold: #d9ac4f;
+  --wingo-gold-dark: #8f5206;
+  --wingo-green: #17b15e;
+  --wingo-red: #d23838;
+  --wingo-violet: #9b48db;
+  --wingo-big: #dd9138;
+  --wingo-small: #5088d3;
   --orange-start: #ff9801;
   --orange-end: #e67401;
   --gold-start: #fae59f;
@@ -71,15 +80,85 @@ body {
 }
 
 .wingo-gold-gradient {
-  background: linear-gradient(153.24deg, #c4933f 5.33%, #fae59f 93.42%);
+  background: linear-gradient(90deg, #fae59f 0%, #c4933f 100%);
 }
 
 .wingo-gold-btn {
-  background: linear-gradient(180deg, #fae59f 0%, #c4933f 100%);
+  background: linear-gradient(90deg, #fae59f 0%, #c4933f 100%);
 }
 
 .wingo-tab-active {
-  background: linear-gradient(180deg, #eab456 0%, #ffecac 100%);
+  background: linear-gradient(180deg, #fae59f 0%, #c4933f 100%);
+}
+
+.wingo-notice-btn {
+  background: linear-gradient(90deg, #f6dc88 1.33%, #d9ac4f 102.67%);
+}
+
+@keyframes wingoFadeInFwd {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-wingo-fade-in-fwd {
+  animation: wingoFadeInFwd 0.5s cubic-bezier(0.39, 0.575, 0.565, 1) both;
+}
+
+@keyframes wingoCountdownPop {
+  0% {
+    transform: scale(1.12);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-wingo-countdown-pop {
+  animation: wingoCountdownPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wingoBallDrop {
+  0% {
+    transform: translateY(-6px) scale(0.82);
+    opacity: 0.92;
+  }
+  65% {
+    transform: translateY(1px) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-wingo-ball-drop {
+  animation: wingoBallDrop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wingoGlowSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-wingo-glow-spin {
+  animation: wingoGlowSpin 10s linear infinite;
 }
 
 @keyframes wingoMarquee {

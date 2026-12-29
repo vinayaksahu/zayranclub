@@ -53,9 +53,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (isCustomArena) {
+    const isWinGo = pathname === "/games/big-small";
     return (
-      <div className="min-h-screen bg-[#8a8f9e] text-white flex justify-center">
-        <div className="w-full max-w-[430px] min-h-screen bg-[#15151a] flex flex-col relative shadow-2xl">
+      <div
+        className={`min-h-screen text-white flex justify-center ${
+          isWinGo ? "bg-[#9195a3]" : "bg-[#8a8f9e]"
+        }`}
+      >
+        <div
+          className={`w-full max-w-[430px] min-h-screen flex flex-col relative shadow-2xl ${
+            isWinGo ? "bg-[#242424]" : "bg-[#15151a]"
+          }`}
+        >
           {children}
         </div>
       </div>
