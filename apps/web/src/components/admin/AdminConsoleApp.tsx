@@ -1480,6 +1480,7 @@ export function AdminConsoleApp({ mode = "ADMIN" }: { mode?: "SUPER_ROOT" | "ADM
             <AdminSettingsSection
               platform={viewStore.platform}
               popup={viewStore.popup}
+              isRoot={isRoot && !enteredBranch}
               onSaveSettings={handleSaveSettings}
               onResetDemoData={handleResetDemo}
             />

@@ -16,6 +16,7 @@ import { PlatformConfig, PopupConfig } from "@/lib/zayran-store";
 interface AdminSettingsSectionProps {
   platform: PlatformConfig;
   popup: PopupConfig;
+  isRoot?: boolean;
   onSaveSettings: (platform: PlatformConfig, popup: PopupConfig) => void;
   onResetDemoData: () => void;
 }
@@ -32,6 +33,7 @@ type SettingsTabId = (typeof SETTINGS_TABS)[number]["id"];
 export function AdminSettingsSection({
   platform,
   popup,
+  isRoot = false,
   onSaveSettings,
   onResetDemoData,
 }: AdminSettingsSectionProps) {
@@ -515,7 +517,9 @@ export function AdminSettingsSection({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {[
-                      { role: "SUPER_ROOT_ADMIN", u: "Full (All Teams)", f: "Full", g: "Full", s: "Full + Teams" },
+                      ...(isRoot
+                        ? [{ role: "SUPER_ROOT_ADMIN", u: "Full (All Teams)", f: "Full", g: "Full", s: "Full + Teams" }]
+                        : []),
                       { role: "ADMIN", u: "Full (Team)", f: "View + Approve", g: "Full", s: "Full" },
                       { role: "FINANCE_ADMIN", u: "Wallet Adjust", f: "Full", g: "View", s: "Limits" },
                       { role: "SUPPORT_ADMIN", u: "Status & Tickets", f: "View", g: "View", s: "None" },

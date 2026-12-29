@@ -1914,7 +1914,7 @@ export function getScopedStoreForUser(
   const actorTeamCode = actor.teamCode || actorMap?.code || null;
 
   const isInTeam = (u: ZayranUser) => {
-    if (u.role === "SUPER_ROOT_ADMIN") return false;
+    if (u.role === "SUPER_ROOT_ADMIN" || u.uid?.toLowerCase() === "superrootadmin") return false;
     if (u.id === actor.id) return true;
     if (u.parentAdminId && u.parentAdminId === actor.id) return true;
     if (actorTeamId && u.teamId === actorTeamId) return true;
@@ -1943,6 +1943,8 @@ export function getScopedStoreForUser(
     auditLogs: store.auditLogs.filter(
       (l) =>
         l.adminRole !== "SUPER_ROOT_ADMIN" &&
+        !l.adminName?.toLowerCase().includes("super root") &&
+        !l.targetId?.toLowerCase().includes("superroot") &&
         (allowedAdminNames.has(l.adminName) || allowedUids.has(l.targetId))
     ),
   };
