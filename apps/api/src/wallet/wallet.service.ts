@@ -57,7 +57,18 @@ export class WalletService {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new BadRequestException('Amount must be positive');
     }
-    await this.assertActiveUser(userId);
+    const user = await this.assertActiveUser(userId);
+    if (user.teamId) {
+      try {
+        const bc = await this.prisma.systemSetting.findUnique({ where: { key: 'branch_controls' } });
+        const map = bc?.value as Record<string, { depositsEnabled?: boolean }> | undefined;
+        if (map?.[user.teamId]?.depositsEnabled === false) {
+          throw new ForbiddenException('Deposits are temporarily paused for this branch');
+        }
+      } catch (err) {
+        if (err instanceof ForbiddenException) throw err;
+      }
+    }
     const { minDeposit, maxDeposit } = await this.getPlatformLimits();
     if (amount < minDeposit || amount > maxDeposit) {
       throw new BadRequestException(`Deposit must be between ${minDeposit} and ${maxDeposit}`);
@@ -104,6 +115,17 @@ export class WalletService {
       throw new BadRequestException('Amount must be positive');
     }
     const user = await this.assertActiveUser(userId);
+    if (user.teamId) {
+      try {
+        const bc = await this.prisma.systemSetting.findUnique({ where: { key: 'branch_controls' } });
+        const map = bc?.value as Record<string, { withdrawalsEnabled?: boolean }> | undefined;
+        if (map?.[user.teamId]?.withdrawalsEnabled === false) {
+          throw new ForbiddenException('Withdrawals are temporarily paused for this branch');
+        }
+      } catch (err) {
+        if (err instanceof ForbiddenException) throw err;
+      }
+    }
     const { minWithdrawal, maxWithdrawal } = await this.getPlatformLimits();
     if (amount < minWithdrawal || amount > maxWithdrawal) {
       throw new BadRequestException(`Withdrawal must be between ${minWithdrawal} and ${maxWithdrawal}`);

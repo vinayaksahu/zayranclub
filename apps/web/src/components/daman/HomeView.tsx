@@ -29,6 +29,7 @@ import {
   SPORT_VENDORS,
 } from "@/lib/daman-games";
 import { loadZayranStore } from "@/lib/zayran-store";
+import { PORTAL_PATHS } from "@/lib/portal-paths";
 
 const SLIDE_BANNERS = [
   { src: "/daman/banners/slide-0.png", alt: "Welcome Bonus", href: "/activity" },
@@ -213,13 +214,13 @@ export function HomeView() {
         {!isLoggedIn ? (
           <div className="flex items-center gap-2">
             <Link
-              href="/login"
+              href={PORTAL_PATHS.memberLogin}
               className="w-[75px] h-[27px] rounded-[5px] border border-[#f95959] text-[#f95959] text-[12px] font-medium flex items-center justify-center bg-transparent hover:bg-[#fff4f3] transition"
             >
               Log in
             </Link>
             <Link
-              href="/register"
+              href={PORTAL_PATHS.memberRegister}
               className="w-[75px] h-[27px] rounded-[5px] daman-gradient text-white text-[12px] font-medium flex items-center justify-center shadow-[0_2px_6px_rgba(249,89,89,0.25)] transition"
             >
               Register

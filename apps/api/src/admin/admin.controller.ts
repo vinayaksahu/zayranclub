@@ -54,9 +54,35 @@ export class AdminController {
   updateTeam(
     @Req() req: AdminRequest,
     @Param('id') id: string,
-    @Body() body: { name?: string; isActive?: boolean },
+    @Body() body: { name?: string; isActive?: boolean; depositsEnabled?: boolean; withdrawalsEnabled?: boolean },
   ) {
     return this.adminService.updateTeam(req.adminUser, id, body);
+  }
+
+  @UseGuards(AdminGuard)
+  @Get('admin/teams/:id/inspect')
+  inspectTeam(@Req() req: AdminRequest, @Param('id') id: string) {
+    return this.adminService.inspectTeam(req.adminUser, id);
+  }
+
+  @UseGuards(AdminGuard)
+  @Get('admin/branch-controls')
+  getBranchControls(@Req() req: AdminRequest) {
+    if (req.adminUser.role !== 'SUPER_ROOT_ADMIN') {
+      return this.adminService.getBranchControls().then((c) =>
+        req.adminUser.teamId ? { [req.adminUser.teamId]: c[req.adminUser.teamId] || { depositsEnabled: true, withdrawalsEnabled: true } } : {},
+      );
+    }
+    return this.adminService.getBranchControls();
+  }
+
+  @UseGuards(AdminGuard)
+  @Put('admin/branch-controls')
+  saveBranchControls(
+    @Req() req: AdminRequest,
+    @Body() body: Record<string, { depositsEnabled?: boolean; withdrawalsEnabled?: boolean }>,
+  ) {
+    return this.adminService.saveBranchControls(req.adminUser, body);
   }
 
   @UseGuards(AdminGuard)

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Building2, Plus, Power, Users, ShieldCheck, Copy, Check } from "lucide-react";
 import { AdminTeam, ZayranStoreState } from "@/lib/zayran-store";
+import { PORTAL_PATHS } from "@/lib/portal-paths";
 
 interface AdminTeamsSectionProps {
   store: ZayranStoreState;
@@ -189,7 +190,7 @@ export function AdminTeamsSection({
           const fmtPw = (pw?: string) => (pw && pw !== "********" ? pw : "(set on creation)");
           const copyBlock = [
             `Team: ${team.name} (${team.code})`,
-            `Login URL: /adminlogin`,
+            `Login URL: ${PORTAL_PATHS.adminLogin}`,
             teamAdmin ? `Admin: ${teamAdmin.uid} / ${fmtPw(teamAdmin.password)}` : "",
             teamFinance ? `Finance: ${teamFinance.uid} / ${fmtPw(teamFinance.password)}` : "",
             teamSupport ? `Support: ${teamSupport.uid} / ${fmtPw(teamSupport.password)}` : "",

@@ -35,10 +35,12 @@ import {
   ZayranUser,
   getSessionUser,
   isAdminRole,
+  isRootAdminRole,
   loadZayranStore,
   saveZayranStore,
   setSessionUser,
 } from "@/lib/zayran-store";
+import { PORTAL_PATHS } from "@/lib/portal-paths";
 import { LanguageModal } from "./LanguageModal";
 
 type HistoryKind = "allBets" | "transactions" | "deposits" | "withdrawals" | null;
@@ -105,7 +107,7 @@ export function AccountView() {
 
   const handleLogoutClick = () => {
     if (!user) {
-      router.push("/login");
+      router.push(PORTAL_PATHS.memberLogin);
       return;
     }
     setShowLogoutConfirm(true);
@@ -114,7 +116,7 @@ export function AccountView() {
   const confirmLogout = () => {
     setShowLogoutConfirm(false);
     setSessionUser(null);
-    router.push("/login");
+    router.push(PORTAL_PATHS.memberLogin);
   };
 
   const handleCreateTicket = (e: React.FormEvent) => {
@@ -240,7 +242,7 @@ export function AccountView() {
         {/* Admin Console shortcut ONLY when logged in as admin */}
         {isAdminRole(user?.role) && (
           <Link
-            href="/admin"
+            href={isRootAdminRole(user?.role) ? PORTAL_PATHS.superRootPanel : PORTAL_PATHS.adminPanel}
             className="bg-white rounded-[11px] p-3 border border-[#f95959]/30 flex items-center justify-between shadow-sm"
           >
             <div className="flex items-center gap-2.5">

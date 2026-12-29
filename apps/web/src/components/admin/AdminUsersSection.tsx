@@ -296,7 +296,7 @@ export function AdminUsersSection({
                 {dummyPlayers.length} Dummy Player Credentials (Phone / Email / UID &amp; Password)
               </h3>
               <p className="text-xs text-slate-500">
-                Works on <code className="text-[#f95959]">/login</code> with Phone, Email, or UID
+                Sign in with Phone, Email, or UID on the member sign-in portal
               </p>
             </div>
 

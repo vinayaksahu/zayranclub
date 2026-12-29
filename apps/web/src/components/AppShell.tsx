@@ -6,13 +6,17 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { BottomNav } from "@/components/daman/BottomNav";
 import { PopupQueue } from "@/components/daman/PopupQueue";
+import { PORTAL_PATHS, isMemberAuthPath, isSecretAdminPath } from "@/lib/portal-paths";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
   const isAdminPage =
-    pathname.startsWith("/admin") || pathname.startsWith("/superrootadminlogin");
+    isSecretAdminPath(pathname) ||
+    pathname === PORTAL_PATHS.superRootLogin ||
+    pathname === PORTAL_PATHS.adminLogin ||
+    pathname === PORTAL_PATHS.adminRecover;
   const isCustomArena =
     pathname === "/games/big-small" ||
     pathname === "/games/aviator" ||
@@ -23,9 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isDamanCoreRoute =
     pathname === "/" ||
-    pathname === "/login" ||
-    pathname === "/register" ||
-    pathname === "/rpwd" ||
+    isMemberAuthPath(pathname) ||
     pathname === "/activity" ||
     pathname === "/rewards" ||
     pathname === "/promotion" ||

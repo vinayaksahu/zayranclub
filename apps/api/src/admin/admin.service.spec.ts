@@ -115,6 +115,35 @@ describe('AdminService RBAC, Team Isolation, Users, Deposits & Withdrawals', () 
     await expect(service.updateTeam(teamAFinance, 'team-a', { isActive: false })).rejects.toThrow(
       ForbiddenException,
     );
+    await expect(
+      service.inspectTeam(teamAAdmin, 'team-a'),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.saveBranchControls(teamAAdmin, { 'team-a': { depositsEnabled: false } }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('allows SUPER_ROOT_ADMIN to manage branch controls and inspect a branch hierarchy', async () => {
+    prisma.systemSetting.findUnique.mockResolvedValueOnce({ value: {} });
+    const controls = await service.saveBranchControls(rootActor, {
+      'team-a': { depositsEnabled: false, withdrawalsEnabled: true },
+    });
+    expect(controls['team-a']).toEqual({ depositsEnabled: false, withdrawalsEnabled: true });
+
+    prisma.adminTeam.findUnique.mockResolvedValueOnce({ id: 'team-a', code: 'ARJUN', name: 'Arjun', ownerAdminId: 'adm-a', isActive: true });
+    prisma.systemSetting.findUnique.mockResolvedValueOnce({ value: controls });
+    prisma.user.findMany.mockResolvedValueOnce([
+      { id: 'adm-a', uid: 'arjun', status: 'ACTIVE', role: { name: 'ADMIN' }, profile: { displayName: 'Arjun Admin' }, wallet: { balance: 100000, locked: 0 }, team: { id: 'team-a', code: 'ARJUN', name: 'Arjun' }, _count: {} },
+      { id: 'fin-a', uid: 'arjunfinance', status: 'ACTIVE', role: { name: 'FINANCE_ADMIN' }, profile: { displayName: 'Arjun Finance' }, wallet: { balance: 25000, locked: 0 }, team: { id: 'team-a', code: 'ARJUN', name: 'Arjun' }, _count: {} },
+      { id: 'sup-a', uid: 'arjunsupport', status: 'ACTIVE', role: { name: 'SUPPORT_ADMIN' }, profile: { displayName: 'Arjun Support' }, wallet: { balance: 10000, locked: 0 }, team: { id: 'team-a', code: 'ARJUN', name: 'Arjun' }, _count: {} },
+      { id: 'p-1', uid: 'ZC1001', status: 'ACTIVE', role: { name: 'PLAYER' }, profile: { displayName: 'Aarav' }, wallet: { balance: 5000, locked: 0 }, team: { id: 'team-a', code: 'ARJUN', name: 'Arjun' }, _count: {} },
+    ]);
+    const snapshot = await service.inspectTeam(rootActor, 'team-a');
+    expect(snapshot.admin?.uid).toBe('arjun');
+    expect(snapshot.subAdmins).toHaveLength(2);
+    expect(snapshot.members).toHaveLength(1);
+    expect(snapshot.team.depositsEnabled).toBe(false);
+    expect(snapshot.team.withdrawalsEnabled).toBe(true);
   });
 
   it('blocks team-less non-root admin from listing users/deposits/withdrawals/logs/tickets', async () => {

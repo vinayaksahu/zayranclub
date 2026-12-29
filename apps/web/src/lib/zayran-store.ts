@@ -8,12 +8,19 @@ export type AdminRole =
 export type UserRole = "PLAYER" | AdminRole;
 export type LoginPortal = "SUPER_ROOT" | "ADMIN" | "PLAYER";
 
+export interface BranchControlConfig {
+  depositsEnabled: boolean;
+  withdrawalsEnabled: boolean;
+}
+
 export interface AdminTeam {
   id: string;
   code: string;
   name: string;
   ownerAdminId?: string | null;
   isActive: boolean;
+  depositsEnabled?: boolean;
+  withdrawalsEnabled?: boolean;
   createdAt: string;
 }
 export type RequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
@@ -274,6 +281,7 @@ export interface SupportTicketItem {
 
 export interface ZayranStoreState {
   teams?: AdminTeam[];
+  branchControls?: Record<string, BranchControlConfig>;
   users: ZayranUser[];
   deposits: DepositRequestItem[];
   withdrawals: WithdrawalRequestItem[];
@@ -1560,6 +1568,7 @@ export const INITIAL_TICKETS: SupportTicketItem[] = [
 export function createInitialStore(): ZayranStoreState {
   return {
     teams: INITIAL_TEAMS,
+    branchControls: {},
     users: [LEGACY_PRIMARY_USER, ...DUMMY_USERS, ...ADMIN_CREDENTIALS],
     deposits: INITIAL_DEPOSITS,
     withdrawals: INITIAL_WITHDRAWALS,
@@ -1618,6 +1627,7 @@ export function loadZayranStore(): ZayranStoreState {
     });
     return {
       teams: parsed.teams && parsed.teams.length > 0 ? parsed.teams : defaults.teams,
+      branchControls: parsed.branchControls ?? {},
       users: mergedUsers,
       deposits: parsed.deposits ?? defaults.deposits,
       withdrawals: parsed.withdrawals ?? defaults.withdrawals,
@@ -2098,7 +2108,7 @@ export function appendAuditLog(
 
 export async function syncAdminStoreFromApi(token: string, isRoot = false): Promise<ZayranStoreState | null> {
   if (!token) return null;
-  const [users, deposits, withdrawals, games, gameHistory, promotions, settings, logs, tickets, teams] =
+  const [users, deposits, withdrawals, games, gameHistory, promotions, settings, logs, tickets, teams, branchControls] =
     await Promise.all([
       tryApiFetch<
         Array<{
@@ -2171,6 +2181,7 @@ export async function syncAdminStoreFromApi(token: string, isRoot = false): Prom
       isRoot
         ? tryApiFetch<Array<AdminTeam & { isActive: boolean }>>("/admin/teams", { token })
         : Promise.resolve(null),
+      tryApiFetch<Record<string, BranchControlConfig>>("/admin/branch-controls", { token }),
     ]);
 
   if (!users && !deposits && !games) return null;
@@ -2181,6 +2192,7 @@ export async function syncAdminStoreFromApi(token: string, isRoot = false): Prom
   const next: ZayranStoreState = {
     ...current,
     ...(teams ? { teams } : {}),
+    ...(branchControls ? { branchControls } : {}),
     ...(users
       ? {
           users: users.map((u) => {

@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { getSessionUser } from "@/lib/zayran-store";
+import { PORTAL_PATHS } from "@/lib/portal-paths";
 
 export function PromotionView() {
   const [inviteCode, setInviteCode] = useState("ZT88733");
@@ -33,7 +34,7 @@ export function PromotionView() {
     }
   }, []);
 
-  const shareUrl = `https://zayranclub.pages.dev/register?code=${inviteCode}`;
+  const shareUrl = `https://zayranclub.pages.dev${PORTAL_PATHS.memberRegister}?code=${inviteCode}`;
 
   const copyText = (text: string, which: "link" | "code") => {
     navigator.clipboard?.writeText(text);

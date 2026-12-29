@@ -276,45 +276,160 @@ export class AdminService {
     }
   }
 
+  async getBranchControls(): Promise<Record<string, { depositsEnabled: boolean; withdrawalsEnabled: boolean }>> {
+    try {
+      const row = await this.prisma.systemSetting.findUnique({ where: { key: 'branch_controls' } });
+      if (row?.value && typeof row.value === 'object') {
+        return row.value as Record<string, { depositsEnabled: boolean; withdrawalsEnabled: boolean }>;
+      }
+    } catch {
+      // default empty
+    }
+    return {};
+  }
+
+  async saveBranchControls(
+    actor: AdminActor,
+    controls: Record<string, { depositsEnabled?: boolean; withdrawalsEnabled?: boolean }>,
+  ) {
+    this.assertRoot(actor);
+    const current = await this.getBranchControls();
+    const merged: Record<string, { depositsEnabled: boolean; withdrawalsEnabled: boolean }> = { ...current };
+    for (const [teamId, cfg] of Object.entries(controls || {})) {
+      const prev = merged[teamId] || { depositsEnabled: true, withdrawalsEnabled: true };
+      merged[teamId] = {
+        depositsEnabled: cfg.depositsEnabled !== undefined ? Boolean(cfg.depositsEnabled) : prev.depositsEnabled,
+        withdrawalsEnabled: cfg.withdrawalsEnabled !== undefined ? Boolean(cfg.withdrawalsEnabled) : prev.withdrawalsEnabled,
+      };
+    }
+    await this.prisma.systemSetting.upsert({
+      where: { key: 'branch_controls' },
+      update: { value: merged as Prisma.InputJsonValue },
+      create: { key: 'branch_controls', value: merged as Prisma.InputJsonValue },
+    });
+    await this.writeLog(actor.sub, 'BRANCH_CONTROLS_UPDATED', 'branch_controls', { teams: Object.keys(controls || {}) });
+    return merged;
+  }
+
   async listTeams(actor: AdminActor) {
     this.assertRoot(actor);
-    const teams = await this.prisma.adminTeam.findMany({
-      orderBy: { createdAt: 'asc' },
-      include: {
-        users: {
-          where: { deletedAt: null },
-          include: { role: true, profile: true, wallet: true },
+    const [teams, controls, allDeposits, allWithdrawals] = await Promise.all([
+      this.prisma.adminTeam.findMany({
+        orderBy: { createdAt: 'asc' },
+        include: {
+          users: {
+            where: { deletedAt: null },
+            include: { role: true, profile: true, wallet: true },
+          },
         },
-      },
-    });
+      }),
+      this.getBranchControls(),
+      this.prisma.depositRequest.findMany({
+        select: { amount: true, status: true, user: { select: { teamId: true } } },
+      }),
+      this.prisma.withdrawalRequest.findMany({
+        select: { amount: true, status: true, user: { select: { teamId: true } } },
+      }),
+    ]);
+
     return teams.map((t) => {
       const admin =
         t.users.find((u) => u.id === t.ownerAdminId) ||
         t.users.find((u) => u.role.name === 'ADMIN');
       const finance = t.users.find((u) => u.role.name === 'FINANCE_ADMIN');
       const support = t.users.find((u) => u.role.name === 'SUPPORT_ADMIN');
+      const subAdmins = t.users
+        .filter((u) => u.role.name === 'FINANCE_ADMIN' || u.role.name === 'SUPPORT_ADMIN')
+        .map((u) => ({
+          id: u.id,
+          uid: u.uid,
+          email: u.email,
+          phone: u.phone,
+          role: u.role.name,
+          displayName: u.profile?.displayName,
+          status: u.status,
+          balance: Number(u.wallet?.balance ?? 0),
+        }));
       const players = t.users.filter((u) => u.role.name === 'PLAYER');
+      const activePlayerCount = players.filter((p) => p.status === 'ACTIVE').length;
       const totalBalance = players.reduce((s, p) => s + Number(p.wallet?.balance ?? 0), 0);
+      const totalLocked = players.reduce((s, p) => s + Number(p.wallet?.locked ?? 0), 0);
+
+      const branchDeps = allDeposits.filter((d) => d.user.teamId === t.id);
+      const branchWdrs = allWithdrawals.filter((w) => w.user.teamId === t.id);
+      const approvedDeps = branchDeps.filter((d) => d.status === 'APPROVED' || d.status === 'COMPLETED');
+      const pendingDeps = branchDeps.filter((d) => d.status === 'PENDING');
+      const completedWdrs = branchWdrs.filter((w) => w.status === 'APPROVED' || w.status === 'COMPLETED');
+      const pendingWdrs = branchWdrs.filter((w) => w.status === 'PENDING');
+      const branchCfg = controls[t.id] || { depositsEnabled: true, withdrawalsEnabled: true };
+
       return {
         id: t.id,
         code: t.code,
         name: t.name,
         isActive: t.isActive,
         ownerAdminId: t.ownerAdminId,
+        depositsEnabled: branchCfg.depositsEnabled,
+        withdrawalsEnabled: branchCfg.withdrawalsEnabled,
         createdAt: t.createdAt,
         admin: admin
-          ? { id: admin.id, uid: admin.uid, email: admin.email, displayName: admin.profile?.displayName, status: admin.status }
+          ? {
+              id: admin.id,
+              uid: admin.uid,
+              email: admin.email,
+              phone: admin.phone,
+              displayName: admin.profile?.displayName,
+              status: admin.status,
+              balance: Number(admin.wallet?.balance ?? 0),
+            }
           : null,
         finance: finance
-          ? { id: finance.id, uid: finance.uid, email: finance.email, displayName: finance.profile?.displayName, status: finance.status }
+          ? { id: finance.id, uid: finance.uid, email: finance.email, phone: finance.phone, displayName: finance.profile?.displayName, status: finance.status }
           : null,
         support: support
-          ? { id: support.id, uid: support.uid, email: support.email, displayName: support.profile?.displayName, status: support.status }
+          ? { id: support.id, uid: support.uid, email: support.email, phone: support.phone, displayName: support.profile?.displayName, status: support.status }
           : null,
+        subAdmins,
         playerCount: players.length,
+        activePlayerCount,
         totalPlayerBalance: totalBalance,
+        totalPlayerLocked: totalLocked,
+        approvedDepositsAmount: approvedDeps.reduce((s, d) => s + Number(d.amount), 0),
+        pendingDepositsCount: pendingDeps.length,
+        pendingDepositsAmount: pendingDeps.reduce((s, d) => s + Number(d.amount), 0),
+        completedWithdrawalsAmount: completedWdrs.reduce((s, w) => s + Number(w.amount), 0),
+        pendingWithdrawalsCount: pendingWdrs.length,
+        pendingWithdrawalsAmount: pendingWdrs.reduce((s, w) => s + Number(w.amount), 0),
       };
     });
+  }
+
+  async inspectTeam(actor: AdminActor, teamId: string) {
+    this.assertRoot(actor);
+    const team = await this.prisma.adminTeam.findUnique({ where: { id: teamId } });
+    if (!team) throw new NotFoundException('Branch team not found');
+    const scoped: AdminActor = { sub: actor.sub, role: 'ADMIN', teamId: team.id, teamCode: team.code };
+    const [controls, users, deposits, withdrawals, gameHistory, auditLogs, tickets] = await Promise.all([
+      this.getBranchControls(),
+      this.listUsers(scoped),
+      this.listDeposits(scoped),
+      this.listWithdrawals(scoped),
+      this.listGameHistory(scoped),
+      this.listAuditLogs(scoped),
+      this.listSupportTickets(scoped),
+    ]);
+    const branchCfg = controls[team.id] || { depositsEnabled: true, withdrawalsEnabled: true };
+    return {
+      team: { ...team, ...branchCfg },
+      admin: users.find((u) => u.id === team.ownerAdminId) || users.find((u) => u.role === 'ADMIN') || null,
+      subAdmins: users.filter((u) => u.role === 'FINANCE_ADMIN' || u.role === 'SUPPORT_ADMIN'),
+      members: users.filter((u) => u.role === 'PLAYER'),
+      deposits,
+      withdrawals,
+      gameHistory,
+      auditLogs,
+      tickets,
+    };
   }
 
   async createTeam(
@@ -457,7 +572,11 @@ export class AdminService {
     };
   }
 
-  async updateTeam(actor: AdminActor, id: string, body: { name?: string; isActive?: boolean }) {
+  async updateTeam(
+    actor: AdminActor,
+    id: string,
+    body: { name?: string; isActive?: boolean; depositsEnabled?: boolean; withdrawalsEnabled?: boolean },
+  ) {
     this.assertRoot(actor);
     const existing = await this.prisma.adminTeam.findUnique({ where: { id } });
     if (!existing) {
@@ -470,8 +589,18 @@ export class AdminService {
         ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
       },
     });
+    if (body.depositsEnabled !== undefined || body.withdrawalsEnabled !== undefined) {
+      await this.saveBranchControls(actor, {
+        [id]: {
+          ...(body.depositsEnabled !== undefined ? { depositsEnabled: body.depositsEnabled } : {}),
+          ...(body.withdrawalsEnabled !== undefined ? { withdrawalsEnabled: body.withdrawalsEnabled } : {}),
+        },
+      });
+    }
     await this.writeLog(actor.sub, 'TEAM_UPDATED', id, body);
-    return updated;
+    const controls = await this.getBranchControls();
+    const cfg = controls[id] || { depositsEnabled: true, withdrawalsEnabled: true };
+    return { ...updated, ...cfg };
   }
 
   async getDashboardStats(actor: AdminActor) {
@@ -715,9 +844,15 @@ export class AdminService {
     }
 
     const targetTeamId = this.isRoot(actor) ? body.teamId || null : this.requireTeamId(actor);
-    if (this.isRoot(actor) && body.teamId) {
-      const teamExists = await this.prisma.adminTeam.findUnique({ where: { id: body.teamId } });
-      if (!teamExists) throw new BadRequestException('Selected team does not exist');
+    let branchOwnerId: string | null = actor.sub;
+    if (targetTeamId) {
+      const teamRec = await this.prisma.adminTeam.findUnique({ where: { id: targetTeamId } });
+      if (this.isRoot(actor) && !teamRec) throw new BadRequestException('Selected team does not exist');
+      if (teamRec?.ownerAdminId && roleName !== 'ADMIN') {
+        branchOwnerId = teamRec.ownerAdminId;
+      } else if (roleName === 'ADMIN') {
+        branchOwnerId = this.isRoot(actor) ? actor.sub : null;
+      }
     }
 
     const uid = body.uid?.trim() || (await this.generateUniqueUid('ZC'));
@@ -760,7 +895,7 @@ export class AdminService {
         status: body.status || 'ACTIVE',
         roleId: role.id,
         teamId: targetTeamId,
-        parentAdminId: actor.sub,
+        parentAdminId: branchOwnerId,
         profile: {
           create: {
             displayName: body.displayName?.trim() || uid,
@@ -1012,6 +1147,7 @@ export class AdminService {
             phone: true,
             email: true,
             teamId: true,
+            team: { select: { code: true, name: true } },
             profile: { select: { displayName: true, vipTier: true } },
             wallet: { select: { balance: true } },
           },
@@ -1023,6 +1159,8 @@ export class AdminService {
       userId: r.userId,
       uid: r.user.uid,
       teamId: r.user.teamId || null,
+      teamCode: r.user.team?.code || null,
+      teamName: r.user.team?.name || null,
       displayName: r.user.profile?.displayName || r.user.phone || r.user.uid,
       phone: r.user.phone,
       vipTier: r.user.profile?.vipTier || 'VIP0',
@@ -1178,6 +1316,7 @@ export class AdminService {
             phone: true,
             email: true,
             teamId: true,
+            team: { select: { code: true, name: true } },
             profile: { select: { displayName: true, vipTier: true } },
             wallet: { select: { balance: true } },
           },
@@ -1189,6 +1328,8 @@ export class AdminService {
       userId: r.userId,
       uid: r.user.uid,
       teamId: r.user.teamId || null,
+      teamCode: r.user.team?.code || null,
+      teamName: r.user.team?.name || null,
       displayName: r.user.profile?.displayName || r.user.phone || r.user.uid,
       phone: r.user.phone,
       vipTier: r.user.profile?.vipTier || 'VIP0',
