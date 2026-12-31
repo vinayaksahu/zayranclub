@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Check } from "lucide-react";
@@ -46,6 +46,26 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [invitePrefilled, setInvitePrefilled] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = (
+        params.get("code") ||
+        params.get("invitationCode") ||
+        params.get("invite") ||
+        params.get("ref") ||
+        ""
+      ).trim();
+      if (fromUrl) {
+        setInviteCode(fromUrl);
+        setInvitePrefilled(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
   const [showPw, setShowPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [agreed, setAgreed] = useState(true);
@@ -378,14 +398,24 @@ export default function RegisterPage() {
 
         {/* Invite code */}
         <div className="space-y-2.5">
-          <label className="flex items-center gap-2 text-[15.5px] font-medium text-[#1e2637]">
-            <InviteGlyph className="w-[22px] h-[22px]" />
-            <span>Invite code</span>
+          <label className="flex items-center justify-between text-[15.5px] font-medium text-[#1e2637]">
+            <span className="flex items-center gap-2">
+              <InviteGlyph className="w-[22px] h-[22px]" />
+              <span>Invite code</span>
+            </span>
+            {invitePrefilled && inviteCode.trim() && (
+              <span className="text-[11px] font-semibold text-[#18b660] bg-[#ecfdf3] px-2 py-0.5 rounded-full">
+                Applied from link
+              </span>
+            )}
           </label>
           <input
             type="text"
             value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value)}
+            onChange={(e) => {
+              setInviteCode(e.target.value);
+              setInvitePrefilled(false);
+            }}
             placeholder="Please enter the invitation code"
             className="w-full h-[47px] rounded-[11px] bg-white px-4 text-[14.5px] text-[#1e2637] placeholder:text-[#b6bcc8] outline-none focus:ring-1 focus:ring-[#f95959]/50 shadow-[0_1px_2px_rgba(30,38,55,0.03)]"
           />

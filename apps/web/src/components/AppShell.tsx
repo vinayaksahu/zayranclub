@@ -1,16 +1,38 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ShieldCheck } from "lucide-react";
 import { BottomNav } from "@/components/daman/BottomNav";
 import { PopupQueue } from "@/components/daman/PopupQueue";
 import { PORTAL_PATHS, isMemberAuthPath, isSecretAdminPath } from "@/lib/portal-paths";
+import { exitImpersonation, getImpersonatingAdmin } from "@/lib/bdg-referral";
+import { getSessionUser, isRootAdminRole, type ZayranUser } from "@/lib/zayran-store";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [impersonatingAdmin, setImpersonatingAdmin] = useState<ZayranUser | null>(null);
+  const [viewingUser, setViewingUser] = useState<ZayranUser | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setImpersonatingAdmin(getImpersonatingAdmin());
+      setViewingUser(getSessionUser());
+    };
+    sync();
+    window.addEventListener("zayran-auth-change", sync);
+    return () => window.removeEventListener("zayran-auth-change", sync);
+  }, [pathname]);
+
+  const handleReturnToAdmin = () => {
+    const admin = exitImpersonation();
+    const target = isRootAdminRole(admin?.role)
+      ? PORTAL_PATHS.superRootPanel
+      : PORTAL_PATHS.adminPanel;
+    router.push(target);
+  };
 
   const isAdminPage =
     isSecretAdminPath(pathname) ||
@@ -89,6 +111,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isGamePage ? "bg-[#1f1f1f] text-white" : "bg-[#f7f8ff] text-[#1e2637]"
         }`}
       >
+        {impersonatingAdmin && (
+          <div className="sticky top-0 z-[500] bg-slate-900 text-white px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-b border-amber-400/40">
+            <span className="flex items-center gap-1.5 truncate">
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">
+                Viewing: <strong>{viewingUser?.displayName || viewingUser?.uid || "User"}</strong>
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={handleReturnToAdmin}
+              className="px-2.5 py-1 rounded-full bg-amber-400 text-slate-900 font-bold text-[10px] inline-flex items-center gap-1 shrink-0"
+            >
+              <ArrowLeft className="w-3 h-3" /> Admin
+            </button>
+          </div>
+        )}
         {/* Render simple coral header ONLY on secondary non-core pages */}
         {!isDamanCoreRoute && (
           <header className="sticky top-0 z-40 h-[49px] px-3 flex items-center justify-between daman-gradient text-white">

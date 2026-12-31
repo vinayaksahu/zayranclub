@@ -7,6 +7,7 @@ import {
   Copy,
   Check,
   Edit3,
+  ExternalLink,
   Wallet,
   KeyRound,
   Ban,
@@ -24,8 +25,14 @@ import {
   ZayranStoreState,
   ZayranUser,
   getNextUid,
+  getSessionUser,
   isAdminRole,
 } from "@/lib/zayran-store";
+import {
+  BDG_INVITATION_BONUS_TIERS,
+  computeUserReferralSummary,
+  startImpersonatingUser,
+} from "@/lib/bdg-referral";
 
 interface AdminUsersSectionProps {
   store: ZayranStoreState;
@@ -91,6 +98,7 @@ export function AdminUsersSection({
   const [vipFilter, setVipFilter] = useState<string>("ALL");
 
   const [selectedUser, setSelectedUser] = useState<ZayranUser | null>(null);
+  const [modalTab, setModalTab] = useState<"manage" | "business" | "team" | "rewards">("manage");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -135,6 +143,23 @@ export function AdminUsersSection({
   const activeUserRecord = selectedUser
     ? store.users.find((u) => u.id === selectedUser.id) || selectedUser
     : null;
+
+  const activeUserRefSummary = useMemo(
+    () => computeUserReferralSummary(store, activeUserRecord),
+    [store, activeUserRecord]
+  );
+
+  const handleOpenUserPortal = (target: ZayranUser) => {
+    const currentAdmin = getSessionUser();
+    const adminFallback: ZayranUser =
+      currentAdmin || {
+        ...target,
+        role: currentRole,
+        displayName: "Admin",
+      };
+    startImpersonatingUser(adminFallback, target);
+    window.location.href = "/main";
+  };
 
   const copyText = (text: string, tag: string) => {
     navigator.clipboard?.writeText(text);
@@ -445,10 +470,20 @@ export function AdminUsersSection({
 
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setSelectedUser(u)}
+                    type="button"
+                    onClick={() => handleOpenUserPortal(u)}
+                    className="px-3 py-2.5 rounded-xl border border-amber-400 bg-amber-50 text-amber-800 text-xs font-bold flex items-center justify-center gap-1 min-h-[40px]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Portal
+                  </button>
+                  <button
+                    onClick={() => {
+                      setModalTab("manage");
+                      setSelectedUser(u);
+                    }}
                     className="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px]"
                   >
-                    <Edit3 className="w-3.5 h-3.5" /> Manage User &amp; Wallet
+                    <Edit3 className="w-3.5 h-3.5" /> Track &amp; Manage
                   </button>
                 </div>
               </div>
@@ -516,12 +551,24 @@ export function AdminUsersSection({
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => setSelectedUser(u)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold"
-                        >
-                          Inspect / Edit
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUserPortal(u)}
+                            className="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3 h-3" /> Portal
+                          </button>
+                          <button
+                            onClick={() => {
+                              setModalTab("manage");
+                              setSelectedUser(u);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold"
+                          >
+                            Inspect / Track
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -559,6 +606,163 @@ export function AdminUsersSection({
             </div>
 
             <div className="p-5 space-y-5 text-xs">
+              {/* Open Portal CTA + Tracker Tabs */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "manage", label: "Manage" },
+                      { id: "business", label: "Business" },
+                      { id: "team", label: `Team (${activeUserRefSummary.team.registers})` },
+                      { id: "rewards", label: "Rewards" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setModalTab(t.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                        modalTab === t.id
+                          ? "daman-gradient text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenUserPortal(activeUserRecord)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-xs inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open User Portal
+                </button>
+              </div>
+
+              {modalTab === "business" && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Agency Level</div>
+                      <div className="text-base font-extrabold text-[#f95959]">
+                        {activeUserRefSummary.agencyLevel.level}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Team Deposits</div>
+                      <div className="text-base font-extrabold text-emerald-700">
+                        ₹{activeUserRefSummary.team.depositAmount.toLocaleString("en-IN")}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Team Wager / Business</div>
+                      <div className="text-base font-extrabold text-slate-900">
+                        ₹{activeUserRefSummary.team.betAmount.toLocaleString("en-IN")}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Directs / Team</div>
+                      <div className="text-base font-extrabold text-indigo-700">
+                        {activeUserRefSummary.direct.registers} / {activeUserRefSummary.team.registers}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Total Commission</div>
+                      <div className="text-base font-extrabold text-amber-700">
+                        ₹{activeUserRefSummary.totalCommission.toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Invite Code</div>
+                      <div className="text-sm font-mono font-bold text-slate-900">
+                        {activeUserRecord.referralCode}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {modalTab === "team" && (
+                <div className="space-y-3">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-1.5 pr-2">Tier</th>
+                          <th className="py-1.5 px-2">Members</th>
+                          <th className="py-1.5 px-2">Deposits</th>
+                          <th className="py-1.5 px-2">Bet Volume</th>
+                          <th className="py-1.5 pl-2 text-right">Commission</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {activeUserRefSummary.tierSummary.map((t) => (
+                          <tr key={t.tier}>
+                            <td className="py-1.5 pr-2 font-bold text-[#f95959]">Tier {t.tier}</td>
+                            <td className="py-1.5 px-2">{t.members}</td>
+                            <td className="py-1.5 px-2">₹{t.depositAmount.toLocaleString("en-IN")}</td>
+                            <td className="py-1.5 px-2">₹{t.betAmount.toLocaleString("en-IN")}</td>
+                            <td className="py-1.5 pl-2 text-right font-semibold text-emerald-700">
+                              ₹{t.commission.toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {activeUserRefSummary.subordinates.length === 0 ? (
+                    <div className="text-center text-slate-400 py-4">No subordinates found.</div>
+                  ) : (
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                      {activeUserRefSummary.subordinates.map((s) => (
+                        <div key={s.user.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center text-[11px]">
+                          <div>
+                            <div className="font-bold text-slate-900">
+                              {s.user.displayName} (UID:{s.user.uid})
+                            </div>
+                            <div className="text-slate-500">
+                              Tier {s.tier} · Dep ₹{s.depositAmount} · Bet ₹{s.betAmount}
+                            </div>
+                          </div>
+                          <span className="font-bold text-emerald-700">₹{s.commission.toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {modalTab === "rewards" && (
+                <div className="space-y-2">
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-semibold">
+                    Qualified Directs (₹300+ deposit): {activeUserRefSummary.direct.depositCount}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {BDG_INVITATION_BONUS_TIERS.map((t) => {
+                      const ok = activeUserRefSummary.direct.depositCount >= t.invitees;
+                      return (
+                        <div
+                          key={t.id}
+                          className={`p-2.5 rounded-xl border text-[11px] ${
+                            ok
+                              ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                              : "bg-slate-50 border-slate-200 text-slate-600"
+                          }`}
+                        >
+                          <div className="font-bold">
+                            {t.label} ({t.invitees.toLocaleString("en-IN")})
+                          </div>
+                          <div className="font-semibold">₹{t.reward.toLocaleString("en-IN")}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {modalTab === "manage" && (
+              <>
               {/* Quick Stats */}
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -764,6 +968,8 @@ export function AdminUsersSection({
                     <div className="text-rose-600 font-semibold">{pwError}</div>
                   )}
                 </div>
+              )}
+              </>
               )}
             </div>
           </div>

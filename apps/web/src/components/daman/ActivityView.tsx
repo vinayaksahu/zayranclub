@@ -10,6 +10,11 @@ import {
   loadZayranStore,
   saveZayranStore,
 } from "@/lib/zayran-store";
+import {
+  BDG_ATTENDANCE_TIERS,
+  BDG_INVITATION_BONUS_TIERS,
+  BDG_JACKPOT_TABLE,
+} from "@/lib/bdg-referral";
 
 type ActivityModalKey =
   | "activityAward"
@@ -374,8 +379,8 @@ export function ActivityView() {
                     Consecutive check-in Day <strong className="text-[#1e2637]">{attendanceDay}</strong>{" "}
                     reward: <strong className="text-[#feaa57]">+₹{todayRewardPreview}.00</strong>
                   </p>
-                  <div className="grid grid-cols-4 gap-2 text-center">
-                    {promos.attendanceBonus.days.slice(0, 7).map((d) => (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    {BDG_ATTENDANCE_TIERS.map((d) => (
                       <div
                         key={d.day}
                         className={`rounded-[8px] p-2 border ${
@@ -385,7 +390,8 @@ export function ActivityView() {
                         }`}
                       >
                         <div className="text-[10px]">Day {d.day}</div>
-                        <div className="text-[12px] font-bold">₹{d.reward}</div>
+                        <div className="text-[12px] font-bold">₹{d.reward.toLocaleString("en-IN")}</div>
+                        <div className="text-[9px] opacity-80">₹{d.accumulated.toLocaleString("en-IN")}+</div>
                       </div>
                     ))}
                   </div>
@@ -431,15 +437,19 @@ export function ActivityView() {
                   <div className="p-2.5 rounded-[10px] bg-[#fff4f3] text-[#f95959] text-[12px] font-semibold text-center">
                     L1: {promos.invitationBonus.level1CommissionPct}% • L2:{" "}
                     {promos.invitationBonus.level2CommissionPct}% • L3:{" "}
-                    {promos.invitationBonus.level3CommissionPct}%
+                    {promos.invitationBonus.level3CommissionPct}% · Min ₹300 deposit per invitee
                   </div>
-                  {promos.invitationBonus.tiers.map((t) => (
+                  {BDG_INVITATION_BONUS_TIERS.map((t) => (
                     <div
                       key={t.id}
-                      className="p-3 rounded-[10px] bg-[#f7f8ff] flex items-center justify-between"
+                      className="p-2.5 rounded-[10px] bg-[#f7f8ff] flex items-center justify-between"
                     >
-                      <span className="font-medium">Invite {t.invitees} qualified friends</span>
-                      <span className="font-bold text-[#18b660]">+₹{t.reward}</span>
+                      <span className="font-medium text-[12px]">
+                        {t.label}: {t.invitees.toLocaleString("en-IN")} invitees
+                      </span>
+                      <span className="font-bold text-[#18b660]">
+                        +₹{t.reward.toLocaleString("en-IN")}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -476,6 +486,30 @@ export function ActivityView() {
                       <span className="font-bold text-[#c86eff]">+₹{t.reward}</span>
                     </div>
                   ))}
+                  <div className="pt-2 overflow-x-auto">
+                    <table className="w-full text-left text-[10px]">
+                      <thead>
+                        <tr className="border-b border-[#e1e1e1] text-[#768096]">
+                          <th className="py-1">Bet</th>
+                          <th className="py-1">20X</th>
+                          <th className="py-1">30X</th>
+                          <th className="py-1">40X</th>
+                          <th className="py-1 text-right">60X+</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f0f2f7]">
+                        {BDG_JACKPOT_TABLE.map((row) => (
+                          <tr key={row.betRange}>
+                            <td className="py-1.5 font-semibold">{row.betRange}</td>
+                            <td className="py-1.5">{row.m20}</td>
+                            <td className="py-1.5">{row.m30}</td>
+                            <td className="py-1.5">{row.m40}</td>
+                            <td className="py-1.5 text-right text-[#f95959] font-bold">{row.m60}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
