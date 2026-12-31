@@ -52,6 +52,7 @@ import { AdminUsersSection } from "@/components/admin/AdminUsersSection";
 import { AdminFinanceSection } from "@/components/admin/AdminFinanceSection";
 import { AdminGamesSection } from "@/components/admin/AdminGamesSection";
 import { AdminPromotionsSection } from "@/components/admin/AdminPromotionsSection";
+import { AdminAgencyHubSection } from "@/components/admin/AdminAgencyHubSection";
 import { AdminSettingsSection } from "@/components/admin/AdminSettingsSection";
 import { AdminLogsSupportSection } from "@/components/admin/AdminLogsSupportSection";
 import { AdminTeamsSection } from "@/components/admin/AdminTeamsSection";
@@ -66,6 +67,7 @@ type AdminTab =
   | "withdrawals"
   | "games"
   | "promotions"
+  | "agency-hub"
   | "settings"
   | "logs";
 
@@ -184,6 +186,7 @@ export function AdminConsoleApp({ mode = "ADMIN" }: { mode?: "SUPER_ROOT" | "ADM
             items: [
               ...(canManageGames ? [{ id: "games" as AdminTab, label: "Games Management", icon: Gamepad2 }] : []),
               ...(canManagePromos ? [{ id: "promotions" as AdminTab, label: "Promotions", icon: Gift }] : []),
+              ...(canManagePromos ? [{ id: "agency-hub" as AdminTab, label: "Agency & Activity Hub", icon: Users }] : []),
             ],
           },
         ]
@@ -1480,6 +1483,10 @@ export function AdminConsoleApp({ mode = "ADMIN" }: { mode?: "SUPER_ROOT" | "ADM
               promotions={viewStore.promotions}
               onSavePromotions={handleSavePromotions}
             />
+          )}
+
+          {activeTab === "agency-hub" && canManagePromos && (
+            <AdminAgencyHubSection store={viewStore} onNotify={notify} />
           )}
 
           {activeTab === "settings" && canManageSettings && (

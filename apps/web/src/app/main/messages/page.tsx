@@ -1,0 +1,1 @@
+﻿import { Suspense } from "react"; import { MessagesView } from "@/components/daman/AccountSubPages"; export default function Page() { return <Suspense fallback={<div className="min-h-screen bg-[#f7f8ff]" />}><MessagesView /></Suspense>; }

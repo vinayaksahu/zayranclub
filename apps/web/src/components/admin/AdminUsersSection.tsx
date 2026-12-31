@@ -31,6 +31,9 @@ import {
 import {
   BDG_INVITATION_BONUS_TIERS,
   computeUserReferralSummary,
+  computeUserVipInfo,
+  getUserExt,
+  loadBdgExt,
   startImpersonatingUser,
 } from "@/lib/bdg-referral";
 
@@ -147,6 +150,16 @@ export function AdminUsersSection({
   const activeUserRefSummary = useMemo(
     () => computeUserReferralSummary(store, activeUserRecord),
     [store, activeUserRecord]
+  );
+
+  const activeUserExt = useMemo(() => {
+    if (!activeUserRecord || typeof window === "undefined") return null;
+    return getUserExt(loadBdgExt(), activeUserRecord.id);
+  }, [activeUserRecord]);
+
+  const activeUserVip = useMemo(
+    () => computeUserVipInfo(Number(activeUserRecord?.totalWager || 0)),
+    [activeUserRecord]
   );
 
   const handleOpenUserPortal = (target: ZayranUser) => {
@@ -677,6 +690,44 @@ export function AdminUsersSection({
                       <div className="text-[10px] text-slate-400">Invite Code</div>
                       <div className="text-sm font-mono font-bold text-slate-900">
                         {activeUserRecord.referralCode}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">VIP / EXP</div>
+                      <div className="text-sm font-extrabold text-amber-700">
+                        {activeUserVip.current.name} ({activeUserVip.exp.toLocaleString("en-IN")})
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Safe Vault Balance</div>
+                      <div className="text-sm font-extrabold text-emerald-700">
+                        ₹{(activeUserExt?.safeBalance || 0).toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Attendance / Weekly Pass</div>
+                      <div className="text-xs font-bold text-slate-800">
+                        Day {activeUserExt?.attendanceStreak || 0} ·{" "}
+                        {activeUserExt?.activeWeeklyPass ? activeUserExt.activeWeeklyPass.name : "No Pass"}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Rebate Total</div>
+                      <div className="text-sm font-extrabold text-indigo-700">
+                        ₹{(activeUserExt?.rebateTotal || 0).toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Coupons / Unread Msgs</div>
+                      <div className="text-sm font-extrabold text-slate-900">
+                        {(activeUserExt?.coupons.filter((c) => c.status === "UNUSED").length || 0)} /{" "}
+                        {(activeUserExt?.notifications.filter((n) => !n.read).length || 0)}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-[10px] text-slate-400">Claimed Invite Tiers</div>
+                      <div className="text-sm font-extrabold text-emerald-700">
+                        {activeUserExt?.claimedInviteBonusIds.length || 0} / 13
                       </div>
                     </div>
                   </div>

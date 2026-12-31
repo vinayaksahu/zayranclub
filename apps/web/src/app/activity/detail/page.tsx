@@ -1,0 +1,1 @@
+﻿import { Suspense } from "react"; import { ActivityDetailView } from "@/components/daman/ActivitySubPages"; export default function Page() { return <Suspense fallback={<div className="min-h-screen bg-[#f7f8ff]" />}><ActivityDetailView /></Suspense>; }

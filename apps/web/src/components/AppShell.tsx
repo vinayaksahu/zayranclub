@@ -50,13 +50,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isDamanCoreRoute =
     pathname === "/" ||
     isMemberAuthPath(pathname) ||
-    pathname === "/activity" ||
+    pathname.startsWith("/activity") ||
     pathname === "/rewards" ||
-    pathname === "/promotion" ||
+    pathname.startsWith("/promotion") ||
     pathname === "/referrals" ||
-    pathname === "/main" ||
-    pathname === "/main/About" ||
-    pathname === "/main/About/AboutDetail" ||
+    pathname.startsWith("/main") ||
+    pathname.startsWith("/vip") ||
     pathname === "/home/AllGames" ||
     pathname === "/profile" ||
     pathname === "/turntable";
